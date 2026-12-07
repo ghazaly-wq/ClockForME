@@ -100,7 +100,7 @@ struct CurvedTabBar: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.bounce)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
@@ -122,7 +122,7 @@ struct CurvedTabBar: View {
                     .foregroundStyle(.white)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.bounce)
         .accessibilityLabel(Text(AppTab.home.title))
         .accessibilityAddTraits(selection == .home ? .isSelected : [])
     }

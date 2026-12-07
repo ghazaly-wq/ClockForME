@@ -267,7 +267,7 @@ struct AlarmEditorView: View {
                 Button("كل يوم") { weekdays = Set(Weekday.allCases) }
                     .font(.subheadline.bold())
                     .foregroundStyle(Theme.primaryStrong)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.bounce)
                     .frame(minHeight: 44)
             }
         case .monthly:

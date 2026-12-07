@@ -23,7 +23,7 @@ struct AIBlockView: View {
                 if !messages.isEmpty {
                     Button("محادثة جديدة") { messages = []; error = nil }
                         .font(.footnote)
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.bounce)
                 }
             }
 

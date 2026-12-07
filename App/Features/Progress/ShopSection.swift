@@ -102,7 +102,7 @@ struct ShopSection: View {
                     .foregroundStyle(Theme.primaryStrong)
             } else {
                 Button("تجهيز") { equip(item) }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.bouncePill)
                     .frame(minHeight: 44)
             }
         case .purchasable:
@@ -112,7 +112,7 @@ struct ShopSection: View {
                     equip(item)
                 }
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.bouncePillProminent)
             .frame(minHeight: 44)
         case .levelTooLow(let required):
             Label(digits.format(String(localized: "المستوى \(required)")), systemImage: "lock.fill")

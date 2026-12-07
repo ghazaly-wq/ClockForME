@@ -93,7 +93,7 @@ struct CalendarStrip: View {
             }
             .opacity(isPast && !isSelected ? 0.85 : 1)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.bounce)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(accessibilityText(day, progress: progress, isPast: isPast, isToday: isToday)))
         .accessibilityAddTraits(isSelected ? .isSelected : [])

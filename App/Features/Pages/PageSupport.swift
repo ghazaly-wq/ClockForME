@@ -185,23 +185,50 @@ struct NumberInput: View {
     @Binding var value: Double?
     @Environment(\.digitStyle) private var digits
     @State private var text = ""
+    @State private var commitTask: Task<Void, Never>?
     @FocusState private var focused: Bool
 
     var body: some View {
+        // The text is local to this field while he types. The value is handed to the page a moment after he
+        // pauses (or when he leaves the field), so a save and a redraw of the whole page never run on every digit.
         TextField(placeholder, text: $text)
             .keyboardType(allowDecimal ? .decimalPad : .numberPad)
             .focused($focused)
             .multilineTextAlignment(.leading)
             .monospacedDigit()
             .onAppear { text = display(value) }
-            .onChange(of: text) { _, newText in
-                let parsed = NumberFormatting.parse(newText)
-                if parsed != value { value = parsed }
+            .onChange(of: text) { _, _ in scheduleCommit() }
+            .onChange(of: focused) { _, isFocused in
+                if !isFocused { commit() }
             }
             .onChange(of: value) { _, newValue in
                 // Only rewrite the text when the change came from elsewhere (not from typing).
                 if !focused { text = display(newValue) }
             }
+            .onDisappear { commit() }
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    if focused {
+                        Spacer()
+                        Button("تم") { focused = false }
+                    }
+                }
+            }
+    }
+
+    private func scheduleCommit() {
+        commitTask?.cancel()
+        commitTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(400))
+            if !Task.isCancelled { commit() }
+        }
+    }
+
+    private func commit() {
+        commitTask?.cancel()
+        commitTask = nil
+        let parsed = NumberFormatting.parse(text)
+        if parsed != value { value = parsed }
     }
 
     private func display(_ number: Double?) -> String {

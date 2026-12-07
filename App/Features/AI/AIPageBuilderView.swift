@@ -73,7 +73,7 @@ struct AIPageBuilderView: View {
                     } label: {
                         Text("احفظ الصفحة").frame(maxWidth: .infinity).bold()
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bouncePillProminent)
                     .tint(Theme.primary)
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)

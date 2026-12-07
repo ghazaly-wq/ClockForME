@@ -73,13 +73,13 @@ struct NutritionBlockView: View {
                         Button { items.removeAll { $0.id == item.id } } label: {
                             Image(systemName: "xmark.circle").foregroundStyle(Theme.danger)
                         }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.bounce)
                     }
                 }
                 Text(sourceNote(answer))
                     .font(.caption).foregroundStyle(Theme.textSecondary)
                 Button(added ? "انضافت ✓" : "أضف للوجبة", action: addToMeal)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bouncePillProminent)
                     .tint(Theme.primary)
                     .disabled(added || selectedMeal == nil)
             }

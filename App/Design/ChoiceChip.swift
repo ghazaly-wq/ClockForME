@@ -21,7 +21,7 @@ struct ChoiceChip: View {
                 }
                 .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.bounce)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

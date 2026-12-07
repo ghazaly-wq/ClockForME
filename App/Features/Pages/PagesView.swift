@@ -160,7 +160,7 @@ struct PagesView: View {
                 RoundedRectangle(cornerRadius: 2).fill(accent).frame(width: 4).padding(.vertical, 14)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.bounce)
     }
 
     private var emptyState: some View {
@@ -182,7 +182,7 @@ struct PagesView: View {
                     .frame(minHeight: 44)
                     .padding(.horizontal, 12)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.bouncePillProminent)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 50)
