@@ -57,6 +57,8 @@ struct RootView: View {
             hasher.combine(task.extraPrayersData)
             hasher.combine(task.sortOrder)
             hasher.combine(task.parentID)
+            hasher.combine(task.extraClockTimesData)
+            hasher.combine(task.slotKey)
         }
         for completion in completions {
             hasher.combine(completion.taskID)

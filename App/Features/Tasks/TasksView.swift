@@ -191,6 +191,7 @@ struct TasksView: View {
             title: part.title,
             subtitle: "",
             isDone: isDone,
+            alarmTime: alarmTimeText(part),
             isPart: true,
             onToggle: { toggle(part, snapshot: snapshot) },
             onEdit: { openEditor(parent) }

@@ -47,17 +47,23 @@ public struct BackupTask: Codable, Equatable, Sendable {
     public var blocksApps: Bool?
     /// The big task this small task belongs to. Optional (missing in older backups).
     public var parentID: UUID?
+    /// JSON of `[ClockTime]` copied from the task's alarm. Absent in older backups.
+    public var extraClockTimesData: Data?
+    /// For a small task made from one time of its alarm: `AlarmSlot.key`. Absent in older backups.
+    public var slotKey: String?
 
     public init(
         id: UUID, title: String, kindRaw: String, repetitionData: Data?, startDayISO: String, endDayISO: String?,
         notes: String, createdAt: Date, sortOrder: Int, alarmID: UUID?, timeData: Data?, pageID: UUID?,
-        routineEndISO: String?, extraPrayersData: Data?, blocksApps: Bool? = nil, parentID: UUID? = nil
+        routineEndISO: String?, extraPrayersData: Data?, blocksApps: Bool? = nil, parentID: UUID? = nil,
+        extraClockTimesData: Data? = nil, slotKey: String? = nil
     ) {
         self.id = id; self.title = title; self.kindRaw = kindRaw; self.repetitionData = repetitionData
         self.startDayISO = startDayISO; self.endDayISO = endDayISO; self.notes = notes; self.createdAt = createdAt
         self.sortOrder = sortOrder; self.alarmID = alarmID; self.timeData = timeData; self.pageID = pageID
         self.routineEndISO = routineEndISO; self.extraPrayersData = extraPrayersData; self.blocksApps = blocksApps
         self.parentID = parentID
+        self.extraClockTimesData = extraClockTimesData; self.slotKey = slotKey
     }
 }
 
@@ -89,17 +95,23 @@ public struct BackupAlarm: Codable, Equatable, Sendable {
     public var challengeData: Data?
     /// JSON of `StopDestination` (nil = this app). Absent in older backups.
     public var destinationData: Data?
+    /// JSON of `[ClockTime]` (more clock times). Absent in older backups.
+    public var extraClockTimesData: Data?
+    /// "Each time is a small task". Absent in older backups.
+    public var splitIntoParts: Bool?
 
     public init(
         id: UUID, title: String, note: String, isEnabled: Bool, repetitionData: Data, timeData: Data,
         isMainTask: Bool, createdAt: Date, linkedPageID: UUID?, extraPrayersData: Data?, endDayISO: String?,
-        deliveryRaw: String?, challengeData: Data? = nil, destinationData: Data? = nil
+        deliveryRaw: String?, challengeData: Data? = nil, destinationData: Data? = nil,
+        extraClockTimesData: Data? = nil, splitIntoParts: Bool? = nil
     ) {
         self.id = id; self.title = title; self.note = note; self.isEnabled = isEnabled
         self.repetitionData = repetitionData; self.timeData = timeData; self.isMainTask = isMainTask
         self.createdAt = createdAt; self.linkedPageID = linkedPageID; self.extraPrayersData = extraPrayersData
         self.endDayISO = endDayISO; self.deliveryRaw = deliveryRaw
         self.challengeData = challengeData; self.destinationData = destinationData
+        self.extraClockTimesData = extraClockTimesData; self.splitIntoParts = splitIntoParts
     }
 }
 

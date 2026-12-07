@@ -8,6 +8,10 @@ struct ScheduleFields: View {
     /// Only the time and the way it reaches you (used where the repetition is set elsewhere, like the task editor).
     var timeOnly = false
     var timeTitle: LocalizedStringKey = "وقت الجلسة"
+    /// Lets a clock time have more times each day (the task editor's alarm).
+    var allowsSeveralClockTimes = false
+    /// Shows "كل وقت مهمة صغيرة" when there are several times (a main task's alarm).
+    var showsPartsSwitch = false
 
     @Environment(\.digitStyle) private var digits
     @AppStorage(SettingsKey.hasPrayerLocation) private var hasLocation = false
@@ -23,6 +27,7 @@ struct ScheduleFields: View {
             set: { newKind in
                 if newKind == .prayer, !schedule.time.isPrayerBased {
                     schedule.time = .prayer(.fajr, .before, hours: 0, minutes: 30)
+                    schedule.extraClockTimes = []
                 } else if newKind == .clock, schedule.time.isPrayerBased {
                     schedule.time = .currentClock()
                     schedule.extraPrayers = []
@@ -116,7 +121,14 @@ struct ScheduleFields: View {
                     .datePickerStyle(.wheel)
                     .labelsHidden()
                     .frame(maxWidth: .infinity)
+                if allowsSeveralClockTimes {
+                    ExtraClockTimesRows(times: $schedule.extraClockTimes, mainTime: mainClock)
+                }
             }
+        }
+
+        if showsPartsSwitch {
+            PartsSwitchSection(isOn: $schedule.splitIntoParts, slotCount: previewRule.slots.count)
         }
 
         DeliveryPicker(delivery: $schedule.delivery)
@@ -188,7 +200,15 @@ struct ScheduleFields: View {
     }
 
     private var previewRule: AlarmRule {
-        AlarmRule(title: "", repetition: .daily, time: schedule.time, extraPrayers: schedule.extraPrayers)
+        AlarmRule(
+            title: "", repetition: .daily, time: schedule.time, extraPrayers: schedule.extraPrayers,
+            extraClockTimes: allowsSeveralClockTimes ? schedule.extraClockTimes : []
+        )
+    }
+
+    private var mainClock: ClockTime {
+        if case let .clock(hour, minute) = schedule.time { return ClockTime(hour: hour, minute: minute) }
+        return ClockTime(hour: 7, minute: 0)
     }
 
     @ViewBuilder

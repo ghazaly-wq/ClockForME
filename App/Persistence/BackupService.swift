@@ -54,7 +54,8 @@ enum BackupService {
                 id: t.id, title: t.title, kindRaw: t.kindRaw, repetitionData: t.repetitionData, startDayISO: t.startDayISO,
                 endDayISO: t.endDayISO, notes: t.notes, createdAt: t.createdAt, sortOrder: t.sortOrder, alarmID: t.alarmID,
                 timeData: t.timeData, pageID: t.pageID, routineEndISO: t.routineEndISO, extraPrayersData: t.extraPrayersData,
-                blocksApps: t.blocksApps ? true : nil, parentID: t.parentID
+                blocksApps: t.blocksApps ? true : nil, parentID: t.parentID,
+                extraClockTimesData: t.extraClockTimesData, slotKey: t.slotKey
             )
         }
         let completions = try context.fetch(FetchDescriptor<CompletionRecord>()).map { (c: CompletionRecord) -> BackupCompletion in
@@ -65,7 +66,8 @@ enum BackupService {
                 id: a.id, title: a.title, note: a.note, isEnabled: a.isEnabled, repetitionData: a.repetitionData,
                 timeData: a.timeData, isMainTask: a.isMainTask, createdAt: a.createdAt, linkedPageID: a.linkedPageID,
                 extraPrayersData: a.extraPrayersData, endDayISO: a.endDayISO, deliveryRaw: a.deliveryRaw,
-                challengeData: a.challengeData, destinationData: a.destinationData
+                challengeData: a.challengeData, destinationData: a.destinationData,
+                extraClockTimesData: a.extraClockTimesData, splitIntoParts: a.splitIntoParts ? true : nil
             )
         }
         let pages = try context.fetch(FetchDescriptor<PageRecord>()).map { (p: PageRecord) -> BackupPage in
@@ -122,6 +124,8 @@ enum BackupService {
             record.extraPrayersData = t.extraPrayersData
             record.blocksApps = t.blocksApps ?? false
             record.parentID = t.parentID
+            record.extraClockTimesData = t.extraClockTimesData
+            record.slotKey = t.slotKey
             context.insert(record)
         }
         for c in document.completions {
@@ -142,6 +146,8 @@ enum BackupService {
             record.deliveryRaw = a.deliveryRaw
             record.challengeData = a.challengeData
             record.destinationData = a.destinationData
+            record.extraClockTimesData = a.extraClockTimesData
+            record.splitIntoParts = a.splitIntoParts ?? false
             context.insert(record)
         }
         for p in document.pages {

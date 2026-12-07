@@ -37,6 +37,12 @@ struct TaskRow: View {
                         .font(isPart ? .callout : .body)
                         .strikethrough(isDone)
                         .foregroundStyle(isDone ? Theme.textSecondary : Theme.textPrimary)
+                    if isPart, let alarmTime {
+                        // A small task made from one alarm time shows that time.
+                        Label(alarmTime, systemImage: "alarm.fill")
+                            .font(.caption)
+                            .foregroundStyle(Theme.textSecondary)
+                    }
                     if !isPart {
                         HStack(spacing: 4) {
                             if let alarmTime {

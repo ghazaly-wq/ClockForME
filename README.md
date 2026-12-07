@@ -234,6 +234,14 @@ The widget extension does **not** link HabitCore. Logic it needs is mirrored in 
   counts as an ordinary task. App code reads "done" through `DoneIndex` (App/Persistence/CompoundTasks.swift),
   never straight from `CompletionRecord`s. Widgets and the Live Activity list a big task as "big: small" items so
   their percent matches the app. A big task "has history" if any of its small tasks was ever done.
+- **Alarm times as small tasks**: an alarm rings at its `slots` (`AlarmSlot`): each chosen prayer, or its main
+  clock time plus `extraClockTimes`. With `splitIntoParts` on a main-task alarm with 2+ slots (`makesParts`),
+  `AlarmActions.syncSlotParts` keeps one small task per slot under the linked task (`TaskRecord.slotKey` =
+  `AlarmSlot.key`, `time` = that slot's time). Typed small tasks have `slotKey == nil` and are left alone by it
+  (and the task editor's small-task section only edits those). A done slot task skips only that ring
+  (`NotificationPlanner.doneKey(alarmID:day:slotKey:)`); the whole day is skipped once the big task is done.
+  The task editor's alarm (`ScheduleFields(allowsSeveralClockTimes:showsPartsSwitch:)`) and the alarm editor
+  both offer "أضف وقت" and the "كل وقت مهمة صغيرة" switch.
 
 ### 6.2 Streak (`StreakEngine`)
 | Day state | Effect |

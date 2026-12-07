@@ -5,7 +5,7 @@ extension TaskRecord {
     /// The task's time as an alarm rule, so the same planner resolves it (several prayers included).
     var timeRule: AlarmRule? {
         guard let time else { return nil }
-        return AlarmRule(title: "", repetition: .daily, time: time, extraPrayers: extraPrayers)
+        return AlarmRule(title: "", repetition: .daily, time: time, extraPrayers: extraPrayers, extraClockTimes: extraClockTimes)
     }
 
     /// Every moment this task is due on `day`, sorted: one for a plain time, several when its alarm
@@ -44,7 +44,8 @@ enum TaskTimeText {
         digits: DigitStyle
     ) -> String? {
         guard let time = task.time, let rule = task.timeRule else { return nil }
-        guard time.isPrayerBased else { return AlarmText.summary(of: time, digits: digits) }
+        // One clock time: just that time. Several clock times are shown like several prayers.
+        if !time.isPrayerBased && rule.slots.count <= 1 { return AlarmText.summary(of: time, digits: digits) }
 
         let dates = task.dueDates(on: day, provider: provider, calendar: calendar)
         guard let first = dates.first else { return AlarmText.summary(of: rule, digits: digits) }

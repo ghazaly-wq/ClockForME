@@ -47,12 +47,14 @@ enum WidgetSnapshotBuilder {
                 )]
             }
             return parts.map { part in
-                WidgetSnapshot.Item(
+                // A small task made from one alarm time has its own time; a typed one shares the big task's.
+                let partDates = part.time == nil ? dates : part.dueDates(on: today, provider: provider, calendar: calendar)
+                return WidgetSnapshot.Item(
                     id: part.id.uuidString,
                     title: task.title + ": " + part.title,
-                    time: dates.first,
+                    time: partDates.first,
                     done: doneToday.contains(part.id),
-                    times: dates.count > 1 ? dates : nil
+                    times: partDates.count > 1 ? partDates : nil
                 )
             }
         }

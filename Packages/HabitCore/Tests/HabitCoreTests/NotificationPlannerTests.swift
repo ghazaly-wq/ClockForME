@@ -172,6 +172,61 @@ final class NotificationPlannerTests: XCTestCase {
         let plan = NotificationPlanner.plan(alarms: [alarm], from: now, days: 1, provider: nil, calendar: cal)
         XCTAssertEqual(plan.count, 1)
     }
+
+    // MARK: - Several times and per-time skipping
+
+    func testExtraClockTimesRingEachDay() {
+        let alarm = AlarmRule(
+            title: "a", repetition: .daily, time: .clock(hour: 13, minute: 0),
+            extraClockTimes: [ClockTime(hour: 7, minute: 30), ClockTime(hour: 21, minute: 15), ClockTime(hour: 13, minute: 0)]
+        )
+        let day = DayKey(year: 2026, month: 3, day: 10)
+        XCTAssertEqual(alarm.slots.map(\.key), ["clock.07:30", "clock.13:00", "clock.21:15"])
+        XCTAssertEqual(NotificationPlanner.fireDates(of: alarm, on: day, provider: nil, calendar: cal),
+                       [date(2026, 3, 10, 7, 30), date(2026, 3, 10, 13, 0), date(2026, 3, 10, 21, 15)])
+    }
+
+    func testPrayerSlotsKeepTheOffset() {
+        let alarm = AlarmRule(title: "a", repetition: .daily, time: .prayer(.asr, .after, hours: 0, minutes: 10),
+                              extraPrayers: [.fajr])
+        XCTAssertEqual(alarm.slots, [.prayer(.fajr), .prayer(.asr)])
+        XCTAssertEqual(alarm.time(of: .prayer(.fajr)), .prayer(.fajr, .after, hours: 0, minutes: 10))
+        let fires = NotificationPlanner.slotFires(of: alarm, on: DayKey(year: 2026, month: 3, day: 10), provider: provider, calendar: cal)
+        XCTAssertEqual(fires.map(\.slot), [.prayer(.fajr), .prayer(.asr)])
+    }
+
+    func testDoneSlotSkipsOnlyItsOwnRing() {
+        let alarm = AlarmRule(
+            title: "a", repetition: .daily, time: .clock(hour: 9, minute: 0),
+            extraClockTimes: [ClockTime(hour: 18, minute: 0)]
+        )
+        let day = DayKey(year: 2026, month: 3, day: 10)
+        let now = date(2026, 3, 10, 8, 0)
+        let skip: Set<String> = [NotificationPlanner.doneKey(alarmID: alarm.id, day: day, slot: .clock(ClockTime(hour: 9, minute: 0)))]
+        let plan = NotificationPlanner.plan(alarms: [alarm], from: now, days: 1, provider: nil, calendar: cal, skipping: skip)
+        XCTAssertEqual(plan.map(\.fireDate), [date(2026, 3, 10, 18, 0)])
+    }
+
+    func testPartsNeedAMainTaskAlarmWithSeveralTimes() {
+        var alarm = AlarmRule(title: "a", repetition: .daily, time: .clock(hour: 9, minute: 0), isMainTask: true,
+                              extraClockTimes: [ClockTime(hour: 18, minute: 0)], splitIntoParts: true)
+        XCTAssertTrue(alarm.makesParts)
+        alarm.extraClockTimes = []
+        XCTAssertFalse(alarm.makesParts)
+    }
+
+    func testOldAlarmJSONStillLoads() throws {
+        let alarm = AlarmRule(title: "a", repetition: .daily, time: .clock(hour: 9, minute: 0),
+                              extraClockTimes: [ClockTime(hour: 18, minute: 0)], splitIntoParts: true)
+        let data = try JSONEncoder().encode(alarm)
+        XCTAssertEqual(try JSONDecoder().decode(AlarmRule.self, from: data), alarm)
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        json.removeValue(forKey: "extraClockTimes")
+        json.removeValue(forKey: "splitIntoParts")
+        let old = try JSONDecoder().decode(AlarmRule.self, from: JSONSerialization.data(withJSONObject: json))
+        XCTAssertEqual(old.extraClockTimes, [])
+        XCTAssertFalse(old.splitIntoParts)
+    }
 }
 
 final class AdhanPrayerTimesTests: XCTestCase {
@@ -194,4 +249,5 @@ final class AdhanPrayerTimesTests: XCTestCase {
         let cal = Calendar(identifier: .gregorian)
         XCTAssertNil(AdhanPrayerTimes(latitude: 200, longitude: 0).times(for: DayKey(year: 2026, month: 3, day: 11), calendar: cal))
     }
+
 }

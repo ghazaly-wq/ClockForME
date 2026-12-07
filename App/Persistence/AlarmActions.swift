@@ -36,15 +36,17 @@ enum AlarmActions {
         var start = today
         if case .once(let day) = repetition { start = day }
 
-        let linked = tasks.first { $0.alarmID == alarm.id && $0.endDay == nil }
+        let linked = tasks.first { $0.alarmID == alarm.id && $0.endDay == nil && $0.parentID == nil }
         guard let linked else {
             let order = (tasks.map(\.sortOrder).max() ?? -1) + 1
             let task = TaskRecord(title: alarm.title, kind: .main, repetition: repetition, startDay: start, sortOrder: order)
             task.alarmID = alarm.id
             task.time = alarm.time
             task.extraPrayers = alarm.extraPrayers
+            task.extraClockTimes = alarm.extraClockTimes
             task.routineEnd = alarm.endDay
             context.insert(task)
+            syncSlotParts(of: task, rule: alarm.rule, tasks: tasks, completions: completions, context: context, today: today)
             try? context.save()
             return
         }
@@ -58,12 +60,17 @@ enum AlarmActions {
             task.alarmID = alarm.id
             task.time = alarm.time
             task.extraPrayers = alarm.extraPrayers
+            task.extraClockTimes = alarm.extraClockTimes
             task.routineEnd = alarm.endDay
             context.insert(task)
+            // The old task keeps its past; its per-time small tasks stop with it, the new task gets fresh ones.
+            syncSlotParts(of: linked, rule: nil, tasks: tasks, completions: completions, context: context, today: today)
+            syncSlotParts(of: task, rule: alarm.rule, tasks: tasks, completions: completions, context: context, today: today)
         } else {
             linked.title = alarm.title
             linked.time = alarm.time
             linked.extraPrayers = alarm.extraPrayers
+            linked.extraClockTimes = alarm.extraClockTimes
             linked.routineEnd = alarm.endDay
             linked.kind = .main
             linked.repetition = repetition
@@ -72,8 +79,66 @@ enum AlarmActions {
             } else {
                 linked.startDay = min(linked.startDay, today)
             }
+            syncSlotParts(of: linked, rule: alarm.rule, tasks: tasks, completions: completions, context: context, today: today)
         }
         try? context.save()
+    }
+
+    // MARK: - One small task per alarm time
+
+    /// Makes the linked task's per-time small tasks match the alarm: one per prayer or clock time when
+    /// `rule.makesParts`, none otherwise (pass nil to remove them). Small tasks the owner typed are left alone.
+    /// A removed time keeps its history (stopped from today); a new one starts today, so past days don't change.
+    static func syncSlotParts(
+        of task: TaskRecord,
+        rule: AlarmRule?,
+        tasks: [TaskRecord],
+        completions: [CompletionRecord],
+        context: ModelContext,
+        today: DayKey
+    ) {
+        let wanted = (rule?.makesParts == true) ? (rule?.slots ?? []) : []
+        let existing = tasks.parts(of: task).filter { $0.slotKey != nil && $0.endDay == nil }
+        var start = today
+        if case .once(let day)? = task.repetition { start = day }
+
+        for (order, slot) in wanted.enumerated() {
+            guard let rule else { break }
+            let part: TaskRecord
+            if let found = existing.first(where: { $0.slotKey == slot.key }) {
+                part = found
+            } else {
+                part = TaskRecord(title: "", kind: task.kind, repetition: task.repetition, startDay: start)
+                part.parentID = task.id
+                part.slotKey = slot.key
+                context.insert(part)
+            }
+            part.title = slotTitle(slot, rule: rule)
+            part.time = rule.time(of: slot)
+            part.kind = task.kind
+            part.repetition = task.repetition
+            part.sortOrder = order
+        }
+
+        let wantedKeys = Set(wanted.map(\.key))
+        for part in existing where !wantedKeys.contains(part.slotKey ?? "") {
+            if completions.contains(where: { $0.taskID == part.id }) {
+                part.endDay = today
+            } else {
+                context.delete(part)
+            }
+        }
+    }
+
+    /// "الفجر" for a prayer time, "7:30 ص" for a clock time.
+    static func slotTitle(_ slot: AlarmSlot, rule: AlarmRule) -> String {
+        switch slot {
+        case .prayer(let prayer):
+            return AlarmText.name(of: prayer)
+        case .clock(let clock):
+            let digits = DigitStyle(storedValue: UserDefaults.standard.string(forKey: SettingsKey.digitStyle) ?? "")
+            return AlarmText.summary(of: .clock(hour: clock.hour, minute: clock.minute), digits: digits)
+        }
     }
 
     /// The alarm stops being a main-task alarm: keep the task as a normal one, or remove it
@@ -87,6 +152,9 @@ enum AlarmActions {
         today: DayKey
     ) {
         for task in tasks where task.alarmID == alarm.id {
+            if !deleteTask {
+                syncSlotParts(of: task, rule: nil, tasks: tasks, completions: completions, context: context, today: today)
+            }
             if deleteTask && task.endDay == nil {
                 let hadHistory = task.hasHistory(tasks: tasks, completions: completions)
                 _ = TaskActions.delete(task, completions: completions, context: context, today: today)
@@ -212,6 +280,10 @@ enum AlarmActions {
                 task.extraPrayers = alarm.extraPrayers
                 changed = true
             }
+            if task.extraClockTimes != alarm.extraClockTimes && task.time == alarm.time {
+                task.extraClockTimes = alarm.extraClockTimes
+                changed = true
+            }
         }
         if changed { try? context.save() }
     }
@@ -261,11 +333,22 @@ enum AlarmActions {
         }
         // A big task counts as done on a day when all its small tasks are.
         let index = DoneIndex(tasks: tasks, completions: completions)
+        // A per-time small task silences only its own ring: (its alarm, its slot) by small-task id.
+        var slotOfPart: [UUID: (alarmIDs: [UUID], key: String)] = [:]
+        for part in tasks {
+            guard let key = part.slotKey, let parentID = part.parentID, let alarmIDs = alarmsOfTask[parentID] else { continue }
+            slotOfPart[part.id] = (alarmIDs, key)
+        }
         var keys = Set<String>()
         for day in index.byDay.keys {
             for taskID in index.done(on: day) {
                 for alarmID in alarmsOfTask[taskID] ?? [] {
                     keys.insert(NotificationPlanner.doneKey(alarmID: alarmID, day: day))
+                }
+                if let slot = slotOfPart[taskID] {
+                    for alarmID in slot.alarmIDs {
+                        keys.insert(NotificationPlanner.doneKey(alarmID: alarmID, day: day, slotKey: slot.key))
+                    }
                 }
             }
         }

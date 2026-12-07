@@ -13,6 +13,37 @@ public enum TimeSpec: Codable, Equatable, Sendable {
     }
 }
 
+/// A plain time of day (an alarm's extra clock times).
+public struct ClockTime: Codable, Hashable, Comparable, Sendable {
+    public var hour: Int
+    public var minute: Int
+
+    public init(hour: Int, minute: Int) {
+        self.hour = min(max(hour, 0), 23)
+        self.minute = min(max(minute, 0), 59)
+    }
+
+    public static func < (a: ClockTime, b: ClockTime) -> Bool { (a.hour, a.minute) < (b.hour, b.minute) }
+}
+
+/// One of the times an alarm rings at each day: a prayer (with the alarm's offset) or a clock time.
+/// With "each time is a small task" on, each slot has its own small task, found by `key`.
+public enum AlarmSlot: Hashable, Sendable {
+    case prayer(Prayer)
+    case clock(ClockTime)
+
+    /// Stable text id: "prayer.fajr", "clock.07:30".
+    public var key: String {
+        switch self {
+        case .prayer(let prayer): return "prayer." + prayer.rawValue
+        case .clock(let time):
+            let h = time.hour < 10 ? "0\(time.hour)" : "\(time.hour)"
+            let m = time.minute < 10 ? "0\(time.minute)" : "\(time.minute)"
+            return "clock.\(h):\(m)"
+        }
+    }
+}
+
 /// How an alarm reaches the owner.
 public enum AlarmDelivery: String, Codable, CaseIterable, Equatable, Sendable {
     /// A real alarm: covers the screen and rings (AlarmKit).
@@ -42,6 +73,11 @@ public struct AlarmRule: Codable, Equatable, Identifiable, Sendable {
     public var challenge: AlarmChallenge?
     /// Where the stop button leads instead of this app; nil = this app.
     public var stopDestination: StopDestination?
+    /// More clock times the alarm rings at each day (when `time` is a clock time).
+    public var extraClockTimes: [ClockTime]
+    /// Main-task alarm with several times: each time (each prayer or clock time) is a small task inside the
+    /// linked task, so the task is done when all of them are, and each ring is skipped once its own part is done.
+    public var splitIntoParts: Bool
 
     public init(
         id: UUID = UUID(),
@@ -56,7 +92,9 @@ public struct AlarmRule: Codable, Equatable, Identifiable, Sendable {
         endDay: DayKey? = nil,
         delivery: AlarmDelivery = .alarm,
         challenge: AlarmChallenge? = nil,
-        stopDestination: StopDestination? = nil
+        stopDestination: StopDestination? = nil,
+        extraClockTimes: [ClockTime] = [],
+        splitIntoParts: Bool = false
     ) {
         self.id = id
         self.title = title
@@ -71,6 +109,8 @@ public struct AlarmRule: Codable, Equatable, Identifiable, Sendable {
         self.delivery = delivery
         self.challenge = challenge
         self.stopDestination = stopDestination
+        self.extraClockTimes = extraClockTimes
+        self.splitIntoParts = splitIntoParts
     }
 
     /// A ringing alarm that must be stopped with a challenge (a notification can't ask for one).
@@ -96,8 +136,37 @@ public struct AlarmRule: Codable, Equatable, Identifiable, Sendable {
         return [first] + extraPrayers.filter { $0 != first }
     }
 
+    /// Every time the alarm rings at each day, earliest kind first: its prayers in prayer order, or its clock
+    /// times sorted. One slot for an ordinary alarm.
+    public var slots: [AlarmSlot] {
+        switch time {
+        case .prayer:
+            let chosen = Set(prayers)
+            return Prayer.allCases.filter { chosen.contains($0) }.map { .prayer($0) }
+        case let .clock(hour, minute):
+            let all = Set([ClockTime(hour: hour, minute: minute)] + extraClockTimes)
+            return all.sorted().map { .clock($0) }
+        }
+    }
+
+    /// The time of one slot on its own (a prayer keeps the alarm's offset).
+    public func time(of slot: AlarmSlot) -> TimeSpec {
+        switch (slot, time) {
+        case let (.prayer(prayer), .prayer(_, direction, hours, minutes)):
+            return .prayer(prayer, direction, hours: hours, minutes: minutes)
+        case let (.clock(clock), _):
+            return .clock(hour: clock.hour, minute: clock.minute)
+        case (.prayer, .clock):
+            return time
+        }
+    }
+
+    /// Small tasks per time only make sense for a main-task alarm that rings more than once a day.
+    public var makesParts: Bool { splitIntoParts && isMainTask && slots.count > 1 }
+
     private enum CodingKeys: String, CodingKey {
         case id, title, note, isEnabled, repetition, time, isMainTask, linkedPageID, extraPrayers, endDay, delivery, challenge, stopDestination
+        case extraClockTimes, splitIntoParts
     }
 
     public init(from decoder: Decoder) throws {
@@ -115,5 +184,7 @@ public struct AlarmRule: Codable, Equatable, Identifiable, Sendable {
         delivery = try c.decodeIfPresent(AlarmDelivery.self, forKey: .delivery) ?? .alarm
         challenge = try c.decodeIfPresent(AlarmChallenge.self, forKey: .challenge)
         stopDestination = try c.decodeIfPresent(StopDestination.self, forKey: .stopDestination)
+        extraClockTimes = try c.decodeIfPresent([ClockTime].self, forKey: .extraClockTimes) ?? []
+        splitIntoParts = try c.decodeIfPresent(Bool.self, forKey: .splitIntoParts) ?? false
     }
 }

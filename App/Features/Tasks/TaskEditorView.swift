@@ -133,7 +133,10 @@ struct TaskEditorView: View {
                         Text(alarmFooter)
                     }
                     if alarmEnabled {
-                        ScheduleFields(schedule: $alarmSchedule, timeOnly: true, timeTitle: "وقت التنبيه")
+                        ScheduleFields(
+                            schedule: $alarmSchedule, timeOnly: true, timeTitle: "وقت التنبيه",
+                            allowsSeveralClockTimes: true, showsPartsSwitch: kind == .main
+                        )
                         if kind == .main {
                             Section {
                                 Toggle("اقفل التطبيقات لين أخلصها", isOn: $blocksApps)
@@ -207,15 +210,16 @@ struct TaskEditorView: View {
         guard !partsLoaded else { return }
         partsLoaded = true
         guard case .edit(let task) = target else { return }
+        // Small tasks made from the alarm's times are managed by the alarm, not typed here.
         parts = allTasks.parts(of: task)
-            .filter { $0.endDay == nil }
+            .filter { $0.endDay == nil && $0.slotKey == nil }
             .map { PartDraft(existingID: $0.id, title: $0.title) }
     }
 
     /// Saves the small tasks under `saved`. When the big task was split (it had history and its schedule
     /// changed), small tasks with history stop today and a fresh copy starts under the new big task.
     private func applyParts(to saved: TaskRecord, previous: TaskRecord?, repetition: Repetition?, today: DayKey) {
-        let oldParts = previous.map { allTasks.parts(of: $0).filter { $0.endDay == nil } } ?? []
+        let oldParts = previous.map { allTasks.parts(of: $0).filter { $0.endDay == nil && $0.slotKey == nil } } ?? []
         let isSplit = previous != nil && previous !== saved
         var partStart = today
         if case .once(let day)? = repetition { partStart = day }
@@ -284,7 +288,8 @@ struct TaskEditorView: View {
         alarmSchedule = PageSchedule(
             repetition: alarm.repetition, time: alarm.time, extraPrayers: alarm.extraPrayers,
             endDay: alarm.endDay, delivery: alarm.delivery,
-            challenge: alarm.challenge, stopDestination: alarm.stopDestination
+            challenge: alarm.challenge, stopDestination: alarm.stopDestination,
+            extraClockTimes: alarm.extraClockTimes, splitIntoParts: alarm.splitIntoParts
         )
     }
 
@@ -295,14 +300,22 @@ struct TaskEditorView: View {
         // Only a main task that has an alarm can block apps; the switch resets when the alarm goes away.
         saved.blocksApps = alarmAllowed && alarmEnabled && kind == .main && repetition != nil && blocksApps
 
+        let today = DayKey(date: Date(), calendar: Calendar.app, dayStartHour: dayStartHour)
+        if let previous, previous !== saved {
+            // Split (history + new schedule): the old task's per-time small tasks stop with it.
+            AlarmActions.syncSlotParts(of: previous, rule: nil, tasks: allTasks, completions: completions, context: context, today: today)
+        }
+
         guard alarmAllowed, alarmEnabled, let repetition else {
             // Switched off on purpose: the alarm goes away, the task stays.
+            AlarmActions.syncSlotParts(of: saved, rule: nil, tasks: allTasks, completions: completions, context: context, today: today)
             if alarmAllowed, let existing {
                 AlarmScheduler.cancelAll(forRule: existing.id)
                 for task in allTasks where task.alarmID == existing.id {
                     task.alarmID = nil
                     task.time = nil
                     task.extraPrayers = []
+                    task.extraClockTimes = []
                     task.routineEnd = nil
                 }
                 saved.alarmID = nil
@@ -316,7 +329,9 @@ struct TaskEditorView: View {
             title: title, repetition: repetition, time: alarmSchedule.time,
             isMainTask: kind == .main, extraPrayers: alarmSchedule.extraPrayers, delivery: alarmSchedule.delivery,
             challenge: alarmSchedule.challenge,
-            stopDestination: alarmSchedule.stopDestination?.isValid == true ? alarmSchedule.stopDestination : nil
+            stopDestination: alarmSchedule.stopDestination?.isValid == true ? alarmSchedule.stopDestination : nil,
+            extraClockTimes: alarmSchedule.time.isPrayerBased ? [] : alarmSchedule.extraClockTimes,
+            splitIntoParts: kind == .main && alarmSchedule.splitIntoParts
         )
         if let existing {
             rule.id = existing.id
@@ -333,8 +348,12 @@ struct TaskEditorView: View {
             saved.alarmID = rule.id
             saved.time = rule.time
             saved.extraPrayers = rule.extraPrayers
+            saved.extraClockTimes = rule.extraClockTimes
             saved.routineEnd = rule.endDay
         }
+        AlarmActions.syncSlotParts(
+            of: saved, rule: kind == .main ? rule : nil, tasks: allTasks, completions: completions, context: context, today: today
+        )
         Task { @MainActor in await AlarmActions.requestAndReplan() }
     }
 

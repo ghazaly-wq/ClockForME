@@ -173,7 +173,7 @@ struct CalendarStrip: View {
     private func row(
         _ task: TaskRecord, isDone: Bool, isPast: Bool, day: DayKey, provider: PrayerTimeProviding?, isPart: Bool = false
     ) -> some View {
-        let timeText: String? = isPart ? nil : TaskTimeText.text(
+        let timeText: String? = TaskTimeText.text(
             for: task, on: day, provider: provider, calendar: calendar, now: Date(),
             showAll: showAllTimes, followsNextRing: followsNextRing, digits: digits
         )
