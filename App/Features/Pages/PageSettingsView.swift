@@ -85,7 +85,9 @@ struct PageSettingsView: View {
                 }
 
                 if page.schedule != nil {
-                    ScheduleFields(schedule: scheduleBinding)
+                    ScheduleFields(
+                        schedule: scheduleBinding, allowsSeveralClockTimes: true, showsPartsSwitch: page.isMainTask
+                    )
                     Section {
                         Toggle("مهمة رئيسية", isOn: $page.isMainTask)
                         if page.tabs.count > 1 {

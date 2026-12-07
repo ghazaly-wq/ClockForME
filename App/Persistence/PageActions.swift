@@ -117,29 +117,40 @@ enum PageActions {
         }
 
         // The main task.
-        let active = tasks.first { $0.pageID == page.id && $0.endDay == nil }
+        let active = tasks.first { $0.pageID == page.id && $0.endDay == nil && $0.parentID == nil }
         guard let schedule = page.schedule, page.isMainTask else {
             if let active { _ = TaskActions.delete(active, completions: completions, context: context, today: today) }
             return
         }
         var start = today
         if case .once(let day) = schedule.repetition { start = day }
+        // The page's alarm is not itself a "main-task alarm" (the task is linked by page), so the small
+        // tasks per time follow the page's own switch.
+        let partsRule: AlarmRule? = PageLogic.alarmRule(for: page).map { rule in
+            var copy = rule
+            copy.isMainTask = true
+            return copy
+        }
 
         guard let active else {
             let order = (tasks.map(\.sortOrder).max() ?? -1) + 1
-            insertTask(page, schedule: schedule, start: start, order: order, notes: "", context: context)
+            let task = insertTask(page, schedule: schedule, start: start, order: order, notes: "", context: context)
+            AlarmActions.syncSlotParts(of: task, rule: partsRule, tasks: tasks, completions: completions, context: context, today: today)
             return
         }
-        let hasHistory = completions.contains { $0.taskID == active.id }
+        let hasHistory = active.hasHistory(tasks: tasks, completions: completions)
         let scheduleChanged = active.kind != .main || active.repetition != schedule.repetition
         if hasHistory && scheduleChanged {
             active.endDay = today
             active.pageID = nil
-            insertTask(page, schedule: schedule, start: start, order: active.sortOrder, notes: active.notes, context: context)
+            AlarmActions.syncSlotParts(of: active, rule: nil, tasks: tasks, completions: completions, context: context, today: today)
+            let task = insertTask(page, schedule: schedule, start: start, order: active.sortOrder, notes: active.notes, context: context)
+            AlarmActions.syncSlotParts(of: task, rule: partsRule, tasks: tasks, completions: completions, context: context, today: today)
         } else {
             active.title = page.name
             active.time = schedule.time
             active.extraPrayers = schedule.extraPrayers
+            active.extraClockTimes = schedule.time.isPrayerBased ? [] : schedule.extraClockTimes
             active.routineEnd = schedule.endDay
             active.kind = .main
             active.repetition = schedule.repetition
@@ -148,16 +159,20 @@ enum PageActions {
             } else {
                 active.startDay = min(active.startDay, today)
             }
+            AlarmActions.syncSlotParts(of: active, rule: partsRule, tasks: tasks, completions: completions, context: context, today: today)
         }
     }
 
-    private static func insertTask(_ page: PageDefinition, schedule: PageSchedule, start: DayKey, order: Int, notes: String, context: ModelContext) {
+    @discardableResult
+    private static func insertTask(_ page: PageDefinition, schedule: PageSchedule, start: DayKey, order: Int, notes: String, context: ModelContext) -> TaskRecord {
         let task = TaskRecord(title: page.name, kind: .main, repetition: schedule.repetition, startDay: start, notes: notes, sortOrder: order)
         task.pageID = page.id
         task.time = schedule.time
         task.extraPrayers = schedule.extraPrayers
+        task.extraClockTimes = schedule.time.isPrayerBased ? [] : schedule.extraClockTimes
         task.routineEnd = schedule.endDay
         context.insert(task)
+        return task
     }
 
     // MARK: - Deleting
@@ -227,7 +242,32 @@ enum PageActions {
         if session.isFinished { NotificationCenter.default.post(name: .achievementsNeedSync, object: nil) }
     }
 
-    /// Completes the page's linked main task for today, if it is scheduled today and not done yet.
+    /// What "finish session" ticks today: the page's main task, or, when it has a small task per prayer/time,
+    /// the one not done yet whose time came most recently (else the first one not done). `target` is nil when
+    /// everything is already done.
+    static func finishTarget(
+        pageID: UUID, tasks: [TaskRecord], completions: [CompletionRecord], now: Date, dayStartHour: Int
+    ) -> (task: TaskRecord, target: TaskRecord?)? {
+        let calendar = Calendar.app
+        let today = DayKey(date: now, calendar: calendar, dayStartHour: dayStartHour)
+        guard let task = tasks.first(where: {
+            $0.pageID == pageID && $0.parentID == nil && $0.kind == .main && $0.spec.isScheduled(on: today, calendar: calendar)
+        }) else { return nil }
+        let index = DoneIndex(tasks: tasks, completions: completions, calendar: calendar)
+        let done = index.done(on: today)
+        if done.contains(task.id) { return (task, nil) }
+        let open = index.parts(of: task, on: today).filter { !done.contains($0.id) }
+        guard let first = open.first else { return (task, task) }
+        let provider = PrayerLocation.load()?.provider
+        var current: (part: TaskRecord, due: Date)?
+        for part in open {
+            guard let due = part.dueDate(on: today, provider: provider, calendar: calendar), due <= now else { continue }
+            if current == nil || due > current!.due { current = (part, due) }
+        }
+        return (task, current?.part ?? first)
+    }
+
+    /// Completes the page's linked main task for today (or the small task of the current time), if not done yet.
     static func completeLinkedTask(
         pageID: UUID,
         tasks: [TaskRecord],
@@ -236,25 +276,26 @@ enum PageActions {
         now: Date,
         dayStartHour: Int
     ) -> CompletionOutcome? {
-        let calendar = Calendar.app
-        let today = DayKey(date: now, calendar: calendar, dayStartHour: dayStartHour)
-        guard let task = tasks.first(where: {
-            $0.pageID == pageID && $0.kind == .main && $0.spec.isScheduled(on: today, calendar: calendar)
-        }) else { return nil }
-        if completions.contains(where: { $0.taskID == task.id && $0.day == today }) { return nil }
-        return TaskActions.toggle(task, on: today, tasks: tasks, completions: completions, context: context, now: now, dayStartHour: dayStartHour)
+        let today = DayKey(date: now, calendar: Calendar.app, dayStartHour: dayStartHour)
+        guard let found = finishTarget(pageID: pageID, tasks: tasks, completions: completions, now: now, dayStartHour: dayStartHour),
+              let target = found.target else { return nil }
+        return TaskActions.toggle(target, on: today, tasks: tasks, completions: completions, context: context, now: now, dayStartHour: dayStartHour)
     }
 
     /// What pressing "finish session" did to the page's linked main task, for the message shown to the user.
-    enum FinishNote { case completed, alreadyDone, noLinkedTask }
+    enum FinishNote {
+        case completed
+        /// One small task (one prayer or time) of the page's task was ticked.
+        case completedPart(String)
+        case alreadyDone
+        case noLinkedTask
+    }
 
     static func finishNote(pageID: UUID, tasks: [TaskRecord], completions: [CompletionRecord], now: Date, dayStartHour: Int) -> FinishNote {
-        let calendar = Calendar.app
-        let today = DayKey(date: now, calendar: calendar, dayStartHour: dayStartHour)
-        guard let task = tasks.first(where: {
-            $0.pageID == pageID && $0.kind == .main && $0.spec.isScheduled(on: today, calendar: calendar)
-        }) else { return .noLinkedTask }
-        return completions.contains(where: { $0.taskID == task.id && $0.day == today }) ? .alreadyDone : .completed
+        guard let found = finishTarget(pageID: pageID, tasks: tasks, completions: completions, now: now, dayStartHour: dayStartHour)
+        else { return .noLinkedTask }
+        guard let target = found.target else { return .alreadyDone }
+        return target === found.task ? .completed : .completedPart(target.title)
     }
 
     /// Quick-creates a secondary task (button action "إضافة مهمة فرعية").
