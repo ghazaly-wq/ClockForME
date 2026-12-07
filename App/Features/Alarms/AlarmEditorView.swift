@@ -46,6 +46,10 @@ struct AlarmEditorView: View {
     @State private var challenge: AlarmChallenge?
     @State private var stopDestination: StopDestination?
     @State private var showUnlinkDialog = false
+    /// More clock times each day (clock alarms).
+    @State private var extraClockTimes: [ClockTime] = []
+    /// Main-task alarm with several times: each time is a small task.
+    @State private var splitIntoParts = false
 
     init(target: AlarmEditorTarget) {
         self.target = target
@@ -60,6 +64,8 @@ struct AlarmEditorView: View {
         _delivery = State(initialValue: alarm.delivery)
         _challenge = State(initialValue: alarm.challenge)
         _stopDestination = State(initialValue: alarm.stopDestination)
+        _extraClockTimes = State(initialValue: alarm.extraClockTimes)
+        _splitIntoParts = State(initialValue: alarm.splitIntoParts)
         switch alarm.time {
         case let .clock(hour, minute):
             _timeKind = State(initialValue: .clock)
@@ -116,7 +122,15 @@ struct AlarmEditorView: View {
 
     /// The alarm as it would be saved right now (used for the live wording under the prayer controls).
     private var previewRule: AlarmRule {
-        AlarmRule(title: "", repetition: .daily, time: timeSpec, extraPrayers: Array(orderedPrayers.dropFirst()))
+        AlarmRule(
+            title: "", repetition: .daily, time: timeSpec, extraPrayers: Array(orderedPrayers.dropFirst()),
+            extraClockTimes: timeKind == .clock ? extraClockTimes : []
+        )
+    }
+
+    private var mainClock: ClockTime {
+        let parts = Calendar.app.dateComponents([.hour, .minute], from: clockTime)
+        return ClockTime(hour: parts.hour ?? 7, minute: parts.minute ?? 0)
     }
 
     var body: some View {
@@ -135,6 +149,7 @@ struct AlarmEditorView: View {
                             .datePickerStyle(.wheel)
                             .labelsHidden()
                             .frame(maxWidth: .infinity)
+                        ExtraClockTimesRows(times: $extraClockTimes, mainTime: mainClock)
                     case .prayer:
                         prayerControls
                     }
@@ -183,6 +198,10 @@ struct AlarmEditorView: View {
                     Text(isMainTask
                          ? "تنضاف مهمة رئيسية بنفس الاسم والتكرار، وتكمّلها من التطبيق."
                          : "التنبيه العادي يرن فقط، وما يرتبط بالمهمات.")
+                }
+
+                if isMainTask {
+                    PartsSwitchSection(isOn: $splitIntoParts, slotCount: previewRule.slots.count)
                 }
             }
             .navigationTitle(isEditing ? "تعديل التنبيه" : "تنبيه جديد")
@@ -318,7 +337,9 @@ struct AlarmEditorView: View {
             endDay: (repeatKind != .once && hasEnd) ? DayKey(date: endDate, calendar: calendar) : nil,
             delivery: delivery,
             challenge: challenge,
-            stopDestination: stopDestination?.isValid == true ? stopDestination : nil
+            stopDestination: stopDestination?.isValid == true ? stopDestination : nil,
+            extraClockTimes: timeKind == .clock ? extraClockTimes : [],
+            splitIntoParts: isMainTask && splitIntoParts
         )
 
         let record: AlarmRecord

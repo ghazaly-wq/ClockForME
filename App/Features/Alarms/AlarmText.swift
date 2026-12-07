@@ -31,6 +31,10 @@ enum AlarmText {
 
     /// Like `summary(of: TimeSpec)` but names every prayer of a multi-prayer alarm: "بعد العصر والمغرب بـ 10 دقائق".
     static func summary(of rule: AlarmRule, digits: DigitStyle) -> String {
+        if case .clock = rule.time, rule.slots.count > 1 {
+            // Several clock times: "7:30 ص · 1:00 م".
+            return rule.slots.map { summary(of: rule.time(of: $0), digits: digits) }.joined(separator: " · ")
+        }
         guard case let .prayer(_, direction, hours, minutes) = rule.time, rule.prayers.count > 1 else {
             return summary(of: rule.time, digits: digits)
         }

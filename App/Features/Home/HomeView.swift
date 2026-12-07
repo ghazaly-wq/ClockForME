@@ -266,6 +266,10 @@ struct HomeView: View {
                             title: part.title,
                             subtitle: "",
                             isDone: doneToday.contains(part.id),
+                            alarmTime: TaskTimeText.text(
+                                for: part, on: snapshot.today, provider: provider, calendar: calendar,
+                                now: now, showAll: showAllTimes, followsNextRing: followsNextRing, digits: digits
+                            ),
                             isPart: true,
                             onToggle: { toggle(part, snapshot: snapshot) },
                             onEdit: { taskSheet = .edit(task) }

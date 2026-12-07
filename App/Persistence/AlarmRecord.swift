@@ -25,6 +25,10 @@ final class AlarmRecord {
     var challengeData: Data? = nil
     /// JSON of `StopDestination`; nil means the stop button opens this app.
     var destinationData: Data? = nil
+    /// JSON of `[ClockTime]`: more clock times each day (nil = just `time`).
+    var extraClockTimesData: Data? = nil
+    /// Main-task alarm with several times: each time is a small task of the linked task.
+    var splitIntoParts: Bool = false
 
     init(rule: AlarmRule, createdAt: Date = Date()) {
         self.id = rule.id
@@ -41,6 +45,8 @@ final class AlarmRecord {
         self.deliveryRaw = rule.delivery == .alarm ? nil : rule.delivery.rawValue
         self.challengeData = rule.challenge.flatMap { try? JSONEncoder().encode($0) }
         self.destinationData = rule.stopDestination.flatMap { try? JSONEncoder().encode($0) }
+        self.extraClockTimesData = rule.extraClockTimes.isEmpty ? nil : (try? JSONEncoder().encode(rule.extraClockTimes))
+        self.splitIntoParts = rule.splitIntoParts
     }
 }
 
@@ -62,6 +68,11 @@ extension AlarmRecord {
 
     var endDay: DayKey? { endDayISO.flatMap { DayKey(isoString: $0) } }
 
+    var extraClockTimes: [ClockTime] {
+        guard let data = extraClockTimesData else { return [] }
+        return (try? JSONDecoder().decode([ClockTime].self, from: data)) ?? []
+    }
+
     var delivery: AlarmDelivery {
         get { deliveryRaw.flatMap { AlarmDelivery(rawValue: $0) } ?? .alarm }
         set { deliveryRaw = newValue == .alarm ? nil : newValue.rawValue }
@@ -79,7 +90,8 @@ extension AlarmRecord {
         AlarmRule(
             id: id, title: title, note: note, isEnabled: isEnabled, repetition: repetition, time: time,
             isMainTask: isMainTask, linkedPageID: linkedPageID, extraPrayers: extraPrayers, endDay: endDay,
-            delivery: delivery, challenge: challenge, stopDestination: stopDestination
+            delivery: delivery, challenge: challenge, stopDestination: stopDestination,
+            extraClockTimes: extraClockTimes, splitIntoParts: splitIntoParts
         )
     }
 
@@ -96,10 +108,12 @@ extension AlarmRecord {
         delivery = rule.delivery
         challengeData = rule.challenge.flatMap { try? JSONEncoder().encode($0) }
         destinationData = rule.stopDestination.flatMap { try? JSONEncoder().encode($0) }
+        extraClockTimesData = rule.extraClockTimes.isEmpty ? nil : (try? JSONEncoder().encode(rule.extraClockTimes))
+        splitIntoParts = rule.splitIntoParts
     }
 
     /// Changes whenever anything that affects notifications changes.
     var fingerprint: String {
-        "\(id.uuidString)|\(title)|\(note)|\(isEnabled)|\(isMainTask)|\(linkedPageID?.uuidString ?? "")|\(repetitionData.base64EncodedString())|\(timeData.base64EncodedString())|\(extraPrayersData?.base64EncodedString() ?? "")|\(endDayISO ?? "")|\(deliveryRaw ?? "")|\(challengeData?.base64EncodedString() ?? "")|\(destinationData?.base64EncodedString() ?? "")"
+        "\(id.uuidString)|\(title)|\(note)|\(isEnabled)|\(isMainTask)|\(linkedPageID?.uuidString ?? "")|\(repetitionData.base64EncodedString())|\(timeData.base64EncodedString())|\(extraPrayersData?.base64EncodedString() ?? "")|\(endDayISO ?? "")|\(deliveryRaw ?? "")|\(challengeData?.base64EncodedString() ?? "")|\(destinationData?.base64EncodedString() ?? "")|\(extraClockTimesData?.base64EncodedString() ?? "")|\(splitIntoParts)"
     }
 }

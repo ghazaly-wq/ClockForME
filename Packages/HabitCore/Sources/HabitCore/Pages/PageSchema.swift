@@ -324,17 +324,23 @@ public struct PageSchedule: Codable, Equatable, Sendable {
     public var challenge: AlarmChallenge?
     /// Where the stop button of the page's alarm leads (nil = this app).
     public var stopDestination: StopDestination?
+    /// More clock times (same idea as `AlarmRule.extraClockTimes`; used by the task editor's alarm).
+    public var extraClockTimes: [ClockTime]
+    /// Each time is a small task of the linked task (same as `AlarmRule.splitIntoParts`).
+    public var splitIntoParts: Bool
 
     public init(
         repetition: Repetition, time: TimeSpec, extraPrayers: [Prayer] = [], endDay: DayKey? = nil,
-        delivery: AlarmDelivery = .alarm, challenge: AlarmChallenge? = nil, stopDestination: StopDestination? = nil
+        delivery: AlarmDelivery = .alarm, challenge: AlarmChallenge? = nil, stopDestination: StopDestination? = nil,
+        extraClockTimes: [ClockTime] = [], splitIntoParts: Bool = false
     ) {
         self.repetition = repetition; self.time = time; self.extraPrayers = extraPrayers; self.endDay = endDay
         self.delivery = delivery; self.challenge = challenge; self.stopDestination = stopDestination
+        self.extraClockTimes = extraClockTimes; self.splitIntoParts = splitIntoParts
     }
 
     private enum CodingKeys: String, CodingKey {
-        case repetition, time, extraPrayers, endDay, delivery, challenge, stopDestination
+        case repetition, time, extraPrayers, endDay, delivery, challenge, stopDestination, extraClockTimes, splitIntoParts
     }
 
     public init(from decoder: Decoder) throws {
@@ -346,6 +352,8 @@ public struct PageSchedule: Codable, Equatable, Sendable {
         delivery = try c.decodeIfPresent(AlarmDelivery.self, forKey: .delivery) ?? .alarm
         challenge = try c.decodeIfPresent(AlarmChallenge.self, forKey: .challenge)
         stopDestination = try c.decodeIfPresent(StopDestination.self, forKey: .stopDestination)
+        extraClockTimes = try c.decodeIfPresent([ClockTime].self, forKey: .extraClockTimes) ?? []
+        splitIntoParts = try c.decodeIfPresent(Bool.self, forKey: .splitIntoParts) ?? false
     }
 }
 

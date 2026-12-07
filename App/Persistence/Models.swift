@@ -34,6 +34,11 @@ final class TaskRecord {
     /// Set on a small task inside a compound ("big") task. A small task follows its big task's schedule and kind;
     /// the big task is done when all its small tasks are (see `CompoundRules`).
     var parentID: UUID? = nil
+    /// JSON of `[ClockTime]`: more clock times of the task's alarm (copied like `extraPrayersData`).
+    var extraClockTimesData: Data? = nil
+    /// For a small task made from one time of its big task's alarm: that time's `AlarmSlot.key`.
+    /// Small tasks the owner typed have nil.
+    var slotKey: String? = nil
 
     init(
         id: UUID = UUID(),
@@ -104,6 +109,14 @@ extension TaskRecord {
             return (try? JSONDecoder().decode([Prayer].self, from: data)) ?? []
         }
         set { extraPrayersData = newValue.isEmpty ? nil : (try? JSONEncoder().encode(newValue)) }
+    }
+
+    var extraClockTimes: [ClockTime] {
+        get {
+            guard let data = extraClockTimesData else { return [] }
+            return (try? JSONDecoder().decode([ClockTime].self, from: data)) ?? []
+        }
+        set { extraClockTimesData = newValue.isEmpty ? nil : (try? JSONEncoder().encode(newValue)) }
     }
 
     var routineEnd: DayKey? {

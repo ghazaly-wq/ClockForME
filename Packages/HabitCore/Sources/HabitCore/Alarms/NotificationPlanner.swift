@@ -30,7 +30,7 @@ public enum NotificationPlanner {
         fireDates(of: alarm, on: day, provider: provider, calendar: calendar).first
     }
 
-    /// Every moment an alarm rings on `day`, earliest first: one for a clock alarm,
+    /// Every moment an alarm rings on `day`, earliest first: one per clock time for a clock alarm,
     /// one per chosen prayer for a prayer alarm. Empty when it doesn't occur that day
     /// (including after the routine's end day) or prayer times are unavailable.
     public static func fireDates(
@@ -39,25 +39,52 @@ public enum NotificationPlanner {
         provider: PrayerTimeProviding?,
         calendar: Calendar
     ) -> [Date] {
+        slotFires(of: alarm, on: day, provider: provider, calendar: calendar).map(\.date)
+    }
+
+    /// Like `fireDates`, with the slot (prayer or clock time) each moment belongs to. Earliest first.
+    public static func slotFires(
+        of alarm: AlarmRule,
+        on day: DayKey,
+        provider: PrayerTimeProviding?,
+        calendar: Calendar
+    ) -> [(slot: AlarmSlot, date: Date)] {
         guard alarm.repetition.occurs(on: day, calendar: calendar) else { return [] }
         if let end = alarm.endDay, day > end { return [] }
+        var result: [(slot: AlarmSlot, date: Date)] = []
         switch alarm.time {
-        case let .clock(hour, minute):
-            let h = min(max(hour, 0), 23), m = min(max(minute, 0), 59)
-            return calendar.date(from: DateComponents(year: day.year, month: day.month, day: day.day, hour: h, minute: m)).map { [$0] } ?? []
+        case .clock:
+            for slot in alarm.slots {
+                guard case .clock(let clock) = slot,
+                      let date = calendar.date(from: DateComponents(
+                        year: day.year, month: day.month, day: day.day, hour: clock.hour, minute: clock.minute))
+                else { continue }
+                result.append((slot, date))
+            }
         case let .prayer(_, direction, hours, minutes):
             guard let times = provider?.times(for: day, calendar: calendar) else { return [] }
             let offset = TimeInterval(max(hours, 0) * 3600 + max(minutes, 0) * 60)
-            return alarm.prayers
-                .compactMap { times[$0] }
-                .map { direction == .before ? $0.addingTimeInterval(-offset) : $0.addingTimeInterval(offset) }
-                .sorted()
+            for slot in alarm.slots {
+                guard case .prayer(let prayer) = slot, let base = times[prayer] else { continue }
+                result.append((slot, direction == .before ? base.addingTimeInterval(-offset) : base.addingTimeInterval(offset)))
+            }
         }
+        return result.sorted { $0.date < $1.date }
     }
 
     /// Identifies "this alarm on this day" for `plan(... skipping:)`.
     public static func doneKey(alarmID: UUID, day: DayKey) -> String {
         "\(alarmID.uuidString)|\(day.isoString)"
+    }
+
+    /// Identifies one time of an alarm on a day (its small task is done, so only that ring is skipped).
+    public static func doneKey(alarmID: UUID, day: DayKey, slot: AlarmSlot) -> String {
+        doneKey(alarmID: alarmID, day: day, slotKey: slot.key)
+    }
+
+    /// Same as `doneKey(alarmID:day:slot:)` from a stored `AlarmSlot.key`.
+    public static func doneKey(alarmID: UUID, day: DayKey, slotKey: String) -> String {
+        doneKey(alarmID: alarmID, day: day) + "|" + slotKey
     }
 
     /// The next notifications to schedule, soonest first: enabled alarms within
@@ -84,7 +111,8 @@ public enum NotificationPlanner {
             guard let day = today.adding(days: offset, calendar: calendar) else { continue }
             for alarm in enabled {
                 if !skipping.isEmpty, skipping.contains(doneKey(alarmID: alarm.id, day: day)) { continue }
-                for fire in fireDates(of: alarm, on: day, provider: provider, calendar: calendar) where fire > now {
+                for (slot, fire) in slotFires(of: alarm, on: day, provider: provider, calendar: calendar) where fire > now {
+                    if !skipping.isEmpty, skipping.contains(doneKey(alarmID: alarm.id, day: day, slot: slot)) { continue }
                     result.append(PlannedNotification(
                         identifier: "alarm.\(alarm.id.uuidString).\(stamp(fire, calendar: calendar))",
                         alarmID: alarm.id,
