@@ -158,7 +158,9 @@ public enum PageLogic {
         return AlarmRule(
             id: existingID, title: page.name, repetition: schedule.repetition, time: schedule.time,
             isMainTask: false, linkedPageID: page.id, extraPrayers: schedule.extraPrayers, endDay: schedule.endDay,
-            delivery: schedule.delivery, challenge: schedule.challenge, stopDestination: schedule.stopDestination
+            delivery: schedule.delivery, challenge: schedule.challenge, stopDestination: schedule.stopDestination,
+            extraClockTimes: schedule.time.isPrayerBased ? [] : schedule.extraClockTimes,
+            splitIntoParts: page.isMainTask && schedule.splitIntoParts
         )
     }
 

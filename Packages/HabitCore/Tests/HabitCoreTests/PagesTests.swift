@@ -2,6 +2,22 @@ import XCTest
 @testable import HabitCore
 
 final class PagesTests: XCTestCase {
+    func testPageAlarmCarriesSeveralTimesAndTheSmallTaskSwitch() {
+        var page = PageDefinition(name: "مراجعة", tabs: [PageTab(name: "أ")])
+        page.schedule = PageSchedule(
+            repetition: .daily, time: .clock(hour: 6, minute: 0),
+            extraClockTimes: [ClockTime(hour: 20, minute: 0)], splitIntoParts: true
+        )
+        page.isMainTask = true
+        let rule = PageLogic.alarmRule(for: page)!
+        XCTAssertEqual(rule.slots.count, 2)
+        XCTAssertTrue(rule.splitIntoParts)
+        XCTAssertFalse(rule.isMainTask)   // the page's task is linked by page, not by alarm
+
+        page.isMainTask = false
+        XCTAssertFalse(PageLogic.alarmRule(for: page)!.splitIntoParts)
+    }
+
     let cal = TestSupport.calendar
     func d(_ y: Int, _ m: Int, _ day: Int) -> DayKey { TestSupport.day(y, m, day) }
 

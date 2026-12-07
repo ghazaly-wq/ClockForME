@@ -158,6 +158,7 @@ struct PageUseView: View {
         let note = PageActions.finishNote(pageID: page.id, tasks: tasks, completions: completions, now: now, dayStartHour: dayStartHour)
         switch note {
         case .completed: showFinishNote("انحفظت الجلسة وتمّت المهمة ✓")
+        case .completedPart(let part): showFinishNote(String(localized: "انحفظت الجلسة وتمّت «\(part)» ✓"))
         case .alreadyDone: showFinishNote("انحفظت الجلسة. المهمة مكتملة من قبل.")
         case .noLinkedTask: showFinishNote("انحفظت الجلسة. ما فيه مهمة رئيسية مربوطة بالصفحة اليوم.")
         }
