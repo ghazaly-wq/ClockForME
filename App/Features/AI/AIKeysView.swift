@@ -56,7 +56,7 @@ struct AIKeysView: View {
                         HStack {
                             Button(testing == entry.id ? "جاري الاختبار…" : "اختبر المفتاح") { runTest(entry) }
                                 .font(.footnote)
-                                .buttonStyle(.borderless)
+                                .buttonStyle(.bounce)
                                 .disabled(testing != nil)
                             if let result = results[entry.id] {
                                 Text(result)

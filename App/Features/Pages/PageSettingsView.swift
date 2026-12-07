@@ -163,7 +163,7 @@ struct PageSettingsView: View {
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.bounce)
                 .accessibilityLabel(Text(accent.arabicName))
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }

@@ -23,7 +23,7 @@ struct TaskRow: View {
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.bounce)
                 .accessibilityLabel(Text(isDone ? "إلغاء الإكمال" : "إكمال المهمة"))
             }
 
@@ -48,7 +48,7 @@ struct TaskRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.bounce)
             .accessibilityHint(Text("اضغط للتعديل"))
         }
         .padding(.vertical, 2)

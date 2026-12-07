@@ -199,7 +199,7 @@ struct AlarmsView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.bounce)
             .accessibilityHint(Text("اضغط للتعديل"))
 
             Toggle(alarm.title, isOn: enabledBinding(alarm))
@@ -277,7 +277,7 @@ struct AlarmsView: View {
                 .font(.body)
                 .foregroundStyle(Theme.textSecondary)
             Button("إضافة تنبيه") { editor = .new }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bouncePillProminent)
                 .font(.headline)
         }
         .frame(maxWidth: .infinity)

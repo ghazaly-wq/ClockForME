@@ -241,7 +241,7 @@ struct HomeView: View {
                     .font(.callout)
                     .foregroundStyle(Theme.textSecondary)
                 Button("إضافة مهمة") { taskSheet = .new(.main) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bouncePillProminent)
                     .font(.headline)
             } else {
                 ForEach(mainToday) { task in
@@ -277,7 +277,7 @@ struct HomeView: View {
                     Label(page.emoji + " " + page.name, systemImage: "square.grid.2x2")
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.bouncePill)
                 .font(.subheadline.bold())
                 .tint(Theme.primaryStrong)
             }
@@ -295,7 +295,7 @@ struct HomeView: View {
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.bouncePill)
         .font(.subheadline.bold())
         .tint(Theme.primaryStrong)
     }
@@ -316,7 +316,7 @@ struct HomeView: View {
                         Text("إيقاف لليوم")
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.bouncePill)
                     .tint(Theme.primaryStrong)
                 } else {
                     Button {
@@ -326,7 +326,7 @@ struct HomeView: View {
                             .font(.headline)
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bouncePillProminent)
                 }
             }
         }

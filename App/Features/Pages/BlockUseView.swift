@@ -112,7 +112,7 @@ struct BlockUseView: View {
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.bounce)
             .accessibilityValue(Text(expanded ? "مفتوح" : "مغلق"))
 
             if expanded {
@@ -206,7 +206,7 @@ struct BlockUseView: View {
                 .frame(width: 52, height: 52)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.bounce)
         .accessibilityLabel(Text(name))
     }
 
@@ -233,7 +233,7 @@ struct BlockUseView: View {
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.bounce)
         .accessibilityAddTraits(checked ? .isSelected : [])
         .sensoryFeedback(.selection, trigger: checked)
     }
@@ -270,7 +270,7 @@ struct BlockUseView: View {
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.bounce)
             .accessibilityAddTraits(isOn ? .isSelected : [])
         }
     }
@@ -318,7 +318,7 @@ struct BlockUseView: View {
                         .frame(width: 40, height: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.bounce)
                 .accessibilityLabel(Text("\(digits.format(star)) من \(digits.format(block.maxRating))"))
             }
         }
@@ -344,7 +344,7 @@ struct BlockUseView: View {
             }
         } else {
             Button("تحديد الوقت الآن") { runtime.set(.date(Date()), for: block.id) }
-                .buttonStyle(.bordered)
+                .buttonStyle(.bouncePill)
                 .tint(Theme.primaryStrong)
         }
     }
@@ -421,7 +421,7 @@ struct BlockUseView: View {
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.bounce)
                 .accessibilityLabel(Text("حذف المجموعة"))
             }
         }
@@ -436,7 +436,7 @@ struct BlockUseView: View {
                     .font(.subheadline.bold())
                     .frame(minHeight: 44)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.bounce)
             .foregroundStyle(Theme.primaryStrong)
             Spacer()
             if rows.isEmpty, !placeholders.isEmpty, block.showLast {
@@ -447,7 +447,7 @@ struct BlockUseView: View {
                         .font(.caption.bold())
                         .frame(minHeight: 44)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.bounce)
                 .foregroundStyle(Theme.primaryStrong)
             }
         }
@@ -481,11 +481,11 @@ struct BlockUseView: View {
                 Spacer()
                 if let remaining, remaining > 0 {
                     Button("إيقاف") { runtime.stopTimer(block.id) }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.bouncePill)
                         .tint(Theme.primaryStrong)
                 } else {
                     Button(remaining == 0 ? "إعادة" : "ابدأ") { runtime.startTimer(block) }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.bouncePillProminent)
                 }
             }
             .sensoryFeedback(.success, trigger: remaining == 0)
@@ -505,11 +505,11 @@ struct BlockUseView: View {
                 Spacer()
                 if !running, runtime.number(block.id) > 0 {
                     Button("تصفير") { runtime.resetStopwatch(block.id) }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.bouncePill)
                         .tint(Theme.textSecondary)
                 }
                 Button(running ? "إيقاف" : "ابدأ") { runtime.toggleStopwatch(block.id, now: Date()) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bouncePillProminent)
             }
         }
         lastHint
@@ -659,14 +659,14 @@ struct BlockUseView: View {
                 Label(title, systemImage: "square.grid.2x2")
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.bouncePill)
             .tint(Theme.primaryStrong)
         } else if !block.linkURL.isEmpty, let url = URL(string: block.linkURL) {
             Link(destination: url) {
                 Label(title, systemImage: "link")
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.bouncePill)
             .tint(Theme.primaryStrong)
         } else {
             Text("حدد وجهة الرابط من وضع التعديل.")
@@ -683,7 +683,7 @@ struct BlockUseView: View {
                     .font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.bouncePillProminent)
         } else {
             Text("حدد وش يسوي الزر من وضع التعديل.")
                 .font(.caption)

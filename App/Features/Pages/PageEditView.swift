@@ -46,7 +46,7 @@ struct PageEditView: View {
                         .font(.headline)
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bouncePillProminent)
                 .padding(.top, 6)
             }
             .padding(.horizontal, 20)
@@ -107,7 +107,7 @@ struct PageEditView: View {
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.bounce)
                 .accessibilityHint(Text("اضغط لتعديل إعدادات القطعة"))
                 actionsMenu(block, parent: parent, index: index, count: siblings.count)
             }
@@ -121,7 +121,7 @@ struct PageEditView: View {
                             .font(.subheadline.bold())
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.bouncePill)
                     .tint(Theme.primaryStrong)
                 }
                 .padding(.leading, 12)

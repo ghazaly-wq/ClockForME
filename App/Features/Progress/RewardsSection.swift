@@ -35,7 +35,7 @@ struct RewardsSection: View {
                         .foregroundStyle(Theme.textSecondary)
                         .multilineTextAlignment(.center)
                     Button("إضافة جائزة") { editor = .new }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.bouncePillProminent)
                         .frame(minHeight: 44)
                 }
                 .frame(maxWidth: .infinity)
@@ -135,7 +135,7 @@ struct RewardsSection: View {
                         .font(.subheadline.bold())
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bouncePillProminent)
                 .tint(Theme.gold)
                 .foregroundStyle(Color.black.opacity(0.85))
             case .claimed:

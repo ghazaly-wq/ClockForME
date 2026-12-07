@@ -209,7 +209,7 @@ struct TasksView: View {
                 .foregroundStyle(Theme.textSecondary)
                 .multilineTextAlignment(.center)
             Button("إضافة مهمة") { editor = .new(filter == .secondary ? .secondary : .main) }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bouncePillProminent)
                 .font(.headline)
         }
         .frame(maxWidth: .infinity)

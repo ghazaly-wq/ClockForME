@@ -248,7 +248,7 @@ struct ScheduleFields: View {
                 Button("كل يوم") { schedule.repetition = .weekly(Set(Weekday.allCases)) }
                     .font(.subheadline.bold())
                     .foregroundStyle(Theme.primaryStrong)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.bounce)
                     .frame(minHeight: 44)
             }
         case .monthly:

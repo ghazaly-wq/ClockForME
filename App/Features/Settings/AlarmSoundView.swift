@@ -80,7 +80,7 @@ struct AlarmSoundView: View {
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.bounce)
 
             if let sound {
                 Button {
@@ -91,7 +91,7 @@ struct AlarmSoundView: View {
                         .foregroundStyle(Theme.primaryStrong)
                         .frame(width: 44, height: 44)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.bounce)
                 .accessibilityLabel(playingID == sound.id ? "إيقاف التجربة" : "تجربة الصوت")
             }
         }

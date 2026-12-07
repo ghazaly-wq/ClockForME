@@ -43,7 +43,7 @@ struct AchievementsView: View {
                     .frame(minHeight: 44)
                     .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.bounce)
 
                 Picker("القسم", selection: $router.achievementsSegment) {
                     Text("الإنجازات").tag(AchievementsSegment.achievements)

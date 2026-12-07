@@ -60,7 +60,7 @@ struct AppBlockView: View {
                     .background(Theme.primary, in: RoundedRectangle(cornerRadius: 14))
                     .foregroundStyle(.white)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.bounce)
             .accessibilityHint("يعلّم المهمة منجزة ويفتح التطبيقات")
         }
         .padding(16)

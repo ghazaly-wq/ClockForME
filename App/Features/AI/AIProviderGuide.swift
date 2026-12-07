@@ -90,7 +90,7 @@ struct AIProviderGuideView: View {
                     Label("افتح صفحة المفتاح", systemImage: "safari")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bouncePillProminent)
                 .tint(Theme.primary)
             }
         }
