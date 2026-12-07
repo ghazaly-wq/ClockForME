@@ -26,11 +26,13 @@ struct CalendarStrip: View {
         (-daysBack...daysAhead).compactMap { today.adding(days: $0, calendar: calendar) }
     }
 
-    private var specs: [TaskSpec] { tasks.map(\.spec) }
+    private var specs: [TaskSpec] { tasks.specs }
 
+    /// Done tasks per day, big tasks included (worked out from their small tasks).
     private var doneByDay: [String: Set<UUID>] {
+        let index = DoneIndex(tasks: tasks, completions: completions, calendar: calendar)
         var map: [String: Set<UUID>] = [:]
-        for c in completions { map[c.dayISO, default: []].insert(c.taskID) }
+        for day in index.byDay.keys { map[day.isoString] = index.done(on: day) }
         return map
     }
 
@@ -126,11 +128,13 @@ struct CalendarStrip: View {
 
     private func detail(for day: DayKey, done: Set<UUID>) -> some View {
         let provider: AdhanPrayerTimes? = hasLocation ? AdhanPrayerTimes(latitude: latitude, longitude: longitude) : nil
-        let scheduledUnsorted: [TaskRecord] = tasks.filter { $0.spec.isScheduled(on: day, calendar: calendar) }
+        let allSpecs = specs
+        let scheduledIDs = Set(allSpecs.filter { $0.isScheduled(on: day, calendar: calendar) }.map(\.id))
+        let scheduledUnsorted: [TaskRecord] = tasks.topLevel.filter { scheduledIDs.contains($0.id) }
         let scheduled: [TaskRecord] = scheduledUnsorted.sortedByDueTime(on: day, provider: provider, calendar: calendar)
-        let main = scheduled.filter { $0.kind == .main }
         let isPast = day < today
-        let doneMain = main.filter { done.contains($0.id) }.count
+        // Counted the same way as the day's percent: a big task counts by its small tasks.
+        let progress = DayProgress.compute(day: day, specs: allSpecs, completedIDs: done, calendar: calendar)
 
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -146,15 +150,18 @@ struct CalendarStrip: View {
                     .font(.callout)
                     .foregroundStyle(Theme.textSecondary)
             } else {
-                if !main.isEmpty {
+                if progress.total > 0 {
                     Text(isPast
-                         ? digits.format("أنجزت \(doneMain) من \(main.count) مهمات رئيسية")
-                         : digits.format("\(main.count) مهمات رئيسية مجدولة"))
+                         ? digits.format("أنجزت \(progress.completed) من \(progress.total) مهمات رئيسية")
+                         : digits.format("\(progress.total) مهمات رئيسية مجدولة"))
                         .font(.subheadline.bold())
                         .foregroundStyle(Theme.primaryStrong)
                 }
                 ForEach(scheduled) { task in
                     row(task, isDone: done.contains(task.id), isPast: isPast, day: day, provider: provider)
+                    ForEach(tasks.parts(of: task).filter { scheduledIDs.contains($0.id) }) { part in
+                        row(part, isDone: done.contains(part.id), isPast: isPast, day: day, provider: provider, isPart: true)
+                    }
                 }
             }
         }
@@ -163,8 +170,10 @@ struct CalendarStrip: View {
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
-    private func row(_ task: TaskRecord, isDone: Bool, isPast: Bool, day: DayKey, provider: PrayerTimeProviding?) -> some View {
-        let timeText: String? = TaskTimeText.text(
+    private func row(
+        _ task: TaskRecord, isDone: Bool, isPast: Bool, day: DayKey, provider: PrayerTimeProviding?, isPart: Bool = false
+    ) -> some View {
+        let timeText: String? = isPart ? nil : TaskTimeText.text(
             for: task, on: day, provider: provider, calendar: calendar, now: Date(),
             showAll: showAllTimes, followsNextRing: followsNextRing, digits: digits
         )
@@ -173,10 +182,10 @@ struct CalendarStrip: View {
                 .foregroundStyle(isDone ? Theme.primaryStrong : Theme.textSecondary)
                 .accessibilityHidden(true)
             Text(task.title)
-                .font(task.kind == .main ? .body.bold() : .body)
+                .font(task.kind == .main && !isPart ? .body.bold() : .body)
                 .foregroundStyle(Theme.textPrimary)
                 .strikethrough(isDone, color: Theme.textSecondary)
-            if task.kind == .secondary {
+            if task.kind == .secondary && !isPart {
                 Text("فرعية").font(.caption).foregroundStyle(Theme.textSecondary)
             }
             Spacer(minLength: 0)
@@ -187,6 +196,7 @@ struct CalendarStrip: View {
             }
         }
         .frame(minHeight: 32)
+        .padding(.leading, isPart ? 28 : 0)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(task.title + " — " + (isDone ? String(localized: "تمت") : (isPast ? String(localized: "ما تمت") : String(localized: "مجدولة")))))
     }

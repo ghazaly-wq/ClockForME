@@ -184,7 +184,8 @@ struct PageUseView: View {
         guard let task = tasks.first(where: { $0.id == taskID }) else { return }
         let now = Date()
         let today = DayKey(date: now, calendar: Calendar.app, dayStartHour: dayStartHour)
-        if completions.contains(where: { $0.taskID == taskID && $0.day == today }) { return }
+        // Already done (a big task counts as done when all its small tasks are): a button never un-ticks it.
+        if DoneIndex(tasks: tasks, completions: completions).done(on: today).contains(taskID) { return }
         let outcome = TaskActions.toggle(task, on: today, tasks: tasks, completions: completions, context: context, now: now, dayStartHour: dayStartHour)
         router.celebrate(outcome)
     }

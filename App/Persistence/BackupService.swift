@@ -54,7 +54,7 @@ enum BackupService {
                 id: t.id, title: t.title, kindRaw: t.kindRaw, repetitionData: t.repetitionData, startDayISO: t.startDayISO,
                 endDayISO: t.endDayISO, notes: t.notes, createdAt: t.createdAt, sortOrder: t.sortOrder, alarmID: t.alarmID,
                 timeData: t.timeData, pageID: t.pageID, routineEndISO: t.routineEndISO, extraPrayersData: t.extraPrayersData,
-                blocksApps: t.blocksApps ? true : nil
+                blocksApps: t.blocksApps ? true : nil, parentID: t.parentID
             )
         }
         let completions = try context.fetch(FetchDescriptor<CompletionRecord>()).map { (c: CompletionRecord) -> BackupCompletion in
@@ -121,6 +121,7 @@ enum BackupService {
             record.routineEndISO = t.routineEndISO
             record.extraPrayersData = t.extraPrayersData
             record.blocksApps = t.blocksApps ?? false
+            record.parentID = t.parentID
             context.insert(record)
         }
         for c in document.completions {

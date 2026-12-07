@@ -10,6 +10,10 @@ struct TaskRow: View {
     var showsCheck = true
     /// Set for tasks that came from an alarm: its time, shown with an alarm icon.
     var alarmTime: String? = nil
+    /// A small task shown under its big task: indented, smaller check, no schedule line.
+    var isPart = false
+    /// For a big task: how many of its small tasks are done ("٢ من ٣").
+    var partsText: String? = nil
     let onToggle: () -> Void
     let onEdit: () -> Void
 
@@ -18,7 +22,7 @@ struct TaskRow: View {
             if showsCheck {
                 Button(action: onToggle) {
                     Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
-                        .font(.title2)
+                        .font(isPart ? .title3 : .title2)
                         .foregroundStyle(isDone ? Theme.primaryStrong : Theme.textSecondary)
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
@@ -30,20 +34,28 @@ struct TaskRow: View {
             Button(action: onEdit) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.body)
+                        .font(isPart ? .callout : .body)
                         .strikethrough(isDone)
                         .foregroundStyle(isDone ? Theme.textSecondary : Theme.textPrimary)
-                    HStack(spacing: 4) {
-                        if let alarmTime {
-                            Image(systemName: "alarm.fill")
-                                .font(.caption2)
-                                .accessibilityHidden(true)
-                            Text(alarmTime + " · ")
+                    if !isPart {
+                        HStack(spacing: 4) {
+                            if let alarmTime {
+                                Image(systemName: "alarm.fill")
+                                    .font(.caption2)
+                                    .accessibilityHidden(true)
+                                Text(alarmTime + " · ")
+                            }
+                            if let partsText {
+                                Image(systemName: "list.bullet.indent")
+                                    .font(.caption2)
+                                    .accessibilityHidden(true)
+                                Text(partsText + " · ")
+                            }
+                            Text(subtitle)
                         }
-                        Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(Theme.textSecondary)
                     }
-                    .font(.caption)
-                    .foregroundStyle(Theme.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -51,6 +63,7 @@ struct TaskRow: View {
             .buttonStyle(.bounce)
             .accessibilityHint(Text("اضغط للتعديل"))
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, isPart ? 0 : 2)
+        .padding(.leading, isPart ? 28 : 0)
     }
 }

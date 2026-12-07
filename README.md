@@ -224,20 +224,34 @@ The widget extension does **not** link HabitCore. Logic it needs is mirrored in 
   `RootView` covers the app with `AppBlockView` while `AppBlockRule.blockingIDs` (HabitCore, pure) returns tasks. The
   screen's only way out is marking the task done. A master switch (`SettingsKey.appBlockEnabled`, default on)
   turns it all off. `AppBlockGuideView` (Settings) explains the automation steps.
+- **Compound ("big") tasks**: any task can hold small tasks (`TaskRecord.parentID` points at the big task;
+  edited in the task editor's "المهمات الصغيرة" section). A small task follows its big task's kind and
+  schedule (`[TaskRecord].specs`); its own `startDay`/`endDay` only narrow it, so adding one today doesn't
+  change past days. The big task is **never stored as done**: `CompoundRules` (HabitCore) derives it as done on
+  a day when every small task for that day is done (an "anytime" big task: on the day its last small task was
+  done). Ticking the big task ticks all its small tasks; un-ticking it un-ticks them. In the day's percent the
+  small tasks count **instead of** the big task (`DayProgress.units`); a big task with no small tasks that day
+  counts as an ordinary task. App code reads "done" through `DoneIndex` (App/Persistence/CompoundTasks.swift),
+  never straight from `CompletionRecord`s. Widgets and the Live Activity list a big task as "big: small" items so
+  their percent matches the app. A big task "has history" if any of its small tasks was ever done.
 
 ### 6.2 Streak (`StreakEngine`)
 | Day state | Effect |
 |---|---|
-| 100 % of main tasks | streak **+1**, missed run resets |
-| 1–99 % | streak **holds**, missed run resets |
+| ≥ 60 % of main tasks (`StreakRules.streakPercent`, integer math: 3 of 5 counts) | streak **+1**, missed run resets |
+| 1–59 % | streak **holds**, missed run resets |
 | 0 % (tasks existed) | missed run +1. After **3** grace days in a row, streak **−1 per further day** (minimum 0) |
 | no main tasks | neutral |
-| today | counts only when complete, and is never "missed" before it ends |
+| today | counts as soon as it reaches 60 %, and is never "missed" before it ends |
+
+"Complete day" (`completeDays`, the day bonus, the celebration, perfect-day rewards) still needs **100 %**.
 
 There are intentionally **no streak freezes or skips**.
 
 ### 6.3 XP, points, levels (`ProgressRules`)
-- Completed task: **10 XP, 1 point**. Complete day: **20 XP, 3 points**.
+- Completed task (small tasks included): **10 XP, 1 point**. Complete day: **20 XP, 3 points**.
+- Finished big task: **15 XP, 1 point** on top of its small tasks (`xpPerCompoundTask`), derived by
+  `CompoundRules.completedCount`, so un-ticking a small task takes it back.
 - Best-streak milestones: 7 → 50 XP / 5 pts, 14 → 100/10, 30 → 200/20, 60 → 300/30, 100 → 500/50,
   200 → 800/80, 365 → 1500/150.
 - XP needed to go from level L to L+1 = **100 + 25 × (L − 1)**.

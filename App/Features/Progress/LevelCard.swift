@@ -115,6 +115,14 @@ struct TodayCard: View {
         return digits.format(String(localized: "\(progress.completed) من \(progress.total) مهمات رئيسية · \(percent)%"))
     }
 
+    /// The streak grows once 60% of the day is done: say whether today already counts, or how many are left.
+    private var streakText: String? {
+        guard progress.total > 0 else { return nil }
+        if progress.countsForStreak { return String(localized: "الستريك محسوب اليوم ✓") }
+        let needed = (progress.total * StreakRules.streakPercent + 99) / 100 - progress.completed
+        return digits.format(String(localized: "باقي \(needed) ويُحسب الستريك"))
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
@@ -125,6 +133,11 @@ struct TodayCard: View {
                     Text(progressText)
                         .font(.subheadline.monospacedDigit())
                         .foregroundStyle(Theme.textSecondary)
+                    if let streakText {
+                        Text(streakText)
+                            .font(.caption.bold())
+                            .foregroundStyle(Theme.primaryStrong)
+                    }
                 }
                 Spacer()
                 HStack(spacing: 4) {

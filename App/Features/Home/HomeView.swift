@@ -38,8 +38,9 @@ struct HomeView: View {
             extras: ProgressExtras(unlocks: unlocks, purchases: purchases, rewards: rewards, pages: pageRecords, sessions: pageSessions)
         )
         let provider: AdhanPrayerTimes? = hasLocation ? AdhanPrayerTimes(latitude: latitude, longitude: longitude) : nil
-        let doneToday = Set(completions.filter { $0.day == snapshot.today }.map(\.taskID))
-        let scheduledMain: [TaskRecord] = tasks.filter {
+        let index = DoneIndex(tasks: tasks, completions: completions, calendar: calendar)
+        let doneToday = index.done(on: snapshot.today)
+        let scheduledMain: [TaskRecord] = tasks.topLevel.filter {
             $0.kind == .main && $0.repetition != nil && $0.spec.isScheduled(on: snapshot.today, calendar: calendar)
         }
         let mainToday: [TaskRecord] = scheduledMain.sortedByDueTime(on: snapshot.today, provider: provider, calendar: calendar)
@@ -55,7 +56,7 @@ struct HomeView: View {
 
                 TodayCard(
                     progress: snapshot.todayMain,
-                    segments: mainToday.map { doneToday.contains($0.id) },
+                    segments: index.segments(for: mainToday, on: snapshot.today),
                     streak: snapshot.streak.current,
                     nextLine: nextTask
                 )
@@ -63,7 +64,7 @@ struct HomeView: View {
                 if !hasLocation { locationPrompt }
 
                 upcomingCard(upcomingAlarms)
-                mainTasksCard(mainToday, doneToday: doneToday, snapshot: snapshot, provider: provider, calendar: calendar)
+                mainTasksCard(mainToday, index: index, doneToday: doneToday, snapshot: snapshot, provider: provider, calendar: calendar)
                 LevelCard(summary: snapshot.summary)
                 HomeGoalsCard(snapshot: snapshot, rewards: rewards)
                 RecentAchievementsCard(unlocks: unlocks)
@@ -220,6 +221,7 @@ struct HomeView: View {
 
     private func mainTasksCard(
         _ mainToday: [TaskRecord],
+        index: DoneIndex,
         doneToday: Set<UUID>,
         snapshot: ProgressSnapshot,
         provider: AdhanPrayerTimes?,
@@ -245,6 +247,8 @@ struct HomeView: View {
                     .font(.headline)
             } else {
                 ForEach(mainToday) { task in
+                    let parts = index.parts(of: task, on: snapshot.today)
+                    let doneParts = parts.filter { doneToday.contains($0.id) }.count
                     TaskRow(
                         title: task.title,
                         subtitle: RepetitionText.summary(of: task.repetition, digits: digits),
@@ -253,9 +257,20 @@ struct HomeView: View {
                             for: task, on: snapshot.today, provider: provider, calendar: calendar,
                             now: now, showAll: showAllTimes, followsNextRing: followsNextRing, digits: digits
                         ),
+                        partsText: parts.isEmpty ? nil : digits.format(String(localized: "\(doneParts) من \(parts.count)")),
                         onToggle: { toggle(task, snapshot: snapshot) },
                         onEdit: { taskSheet = .edit(task) }
                     )
+                    ForEach(parts) { part in
+                        TaskRow(
+                            title: part.title,
+                            subtitle: "",
+                            isDone: doneToday.contains(part.id),
+                            isPart: true,
+                            onToggle: { toggle(part, snapshot: snapshot) },
+                            onEdit: { taskSheet = .edit(task) }
+                        )
+                    }
                     if task.id != mainToday.last?.id { Divider() }
                 }
             }
