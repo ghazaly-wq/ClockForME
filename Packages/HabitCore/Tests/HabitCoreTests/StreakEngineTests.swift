@@ -83,11 +83,43 @@ final class StreakEngineTests: XCTestCase {
         XCTAssertEqual(run("CC---------").current, 2)
     }
 
-    func testTodayCountsOnlyWhenComplete() {
+    func testSixtyPercentDayGrowsTheStreak() {
+        let h = TestSupport.history("CC", from: start)
+        var progress = h.progress
+        progress[h.next] = DayProgress(total: 5, completed: 3)   // exactly 60%
+        let tomorrow = h.next.adding(days: 1, calendar: cal)!
+        let r = StreakEngine.compute(progressByDay: progress, today: tomorrow, calendar: cal)
+        XCTAssertEqual(r.current, 3)
+        XCTAssertEqual(r.completeDays, 2)   // 60% is not a complete day (no day bonus)
+    }
+
+    func testJustUnderSixtyPercentOnlyHolds() {
+        let h = TestSupport.history("CC", from: start)
+        var progress = h.progress
+        progress[h.next] = DayProgress(total: 10, completed: 5)   // 50%
+        let tomorrow = h.next.adding(days: 1, calendar: cal)!
+        let r = StreakEngine.compute(progressByDay: progress, today: tomorrow, calendar: cal)
+        XCTAssertEqual(r.current, 2)
+        XCTAssertEqual(r.missedRun, 0)
+    }
+
+    func testSixtyPercentThreshold() {
+        XCTAssertTrue(DayProgress(total: 5, completed: 3).countsForStreak)
+        XCTAssertTrue(DayProgress(total: 3, completed: 2).countsForStreak)    // 67%
+        XCTAssertFalse(DayProgress(total: 7, completed: 4).countsForStreak)   // 57%
+        XCTAssertFalse(DayProgress(total: 2, completed: 1).countsForStreak)   // 50%
+        XCTAssertTrue(DayProgress(total: 1, completed: 1).countsForStreak)
+        XCTAssertFalse(DayProgress(total: 0, completed: 0).countsForStreak)
+    }
+
+    func testTodayCountsFromSixtyPercent() {
         let h = TestSupport.history("CC", from: start)
         var progress = h.progress
 
         progress[h.next] = DayProgress(total: 3, completed: 3)
+        XCTAssertEqual(StreakEngine.compute(progressByDay: progress, today: h.next, calendar: cal).current, 3)
+
+        progress[h.next] = DayProgress(total: 5, completed: 3)
         XCTAssertEqual(StreakEngine.compute(progressByDay: progress, today: h.next, calendar: cal).current, 3)
 
         progress[h.next] = DayProgress(total: 3, completed: 1)

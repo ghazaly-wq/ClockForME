@@ -71,8 +71,9 @@ struct TasksView: View {
             tasks: tasks, completions: completions, now: now, dayStartHour: dayStartHour, calendar: calendar,
             extras: ProgressExtras(unlocks: unlocks, purchases: purchases, rewards: rewards)
         )
-        let doneToday = Set(completions.filter { $0.day == snapshot.today }.map(\.taskID))
-        let doneEver = Set(completions.map(\.taskID))
+        let index = DoneIndex(tasks: tasks, completions: completions, calendar: calendar)
+        let doneToday = index.done(on: snapshot.today)
+        let doneEver = index.everDone
         let provider: AdhanPrayerTimes? = hasLocation ? AdhanPrayerTimes(latitude: latitude, longitude: longitude) : nil
         let mainToday = todayTasks(.main, today: snapshot.today, doneToday: doneToday, doneEver: doneEver, calendar: calendar)
         let secondaryToday = todayTasks(.secondary, today: snapshot.today, doneToday: doneToday, doneEver: doneEver, calendar: calendar)
@@ -96,7 +97,7 @@ struct TasksView: View {
                 Section {
                     TodayCard(
                         progress: snapshot.todayMain,
-                        segments: mainToday.map { doneToday.contains($0.id) },
+                        segments: index.segments(for: mainToday, on: snapshot.today),
                         streak: snapshot.streak.current
                     )
                     .listRowInsets(EdgeInsets())
@@ -112,7 +113,14 @@ struct TasksView: View {
                         emptyState
                     } else {
                         ForEach(list) { task in
-                            row(task, isDone: doneToday.contains(task.id), snapshot: snapshot)
+                            let parts = index.parts(of: task, on: snapshot.today)
+                            row(task, isDone: doneToday.contains(task.id), snapshot: snapshot,
+                                partsText: partsText(parts, done: doneToday, everDone: doneEver, anytime: task.repetition == nil))
+                            ForEach(parts) { part in
+                                partRow(part, of: task,
+                                        isDone: task.repetition == nil ? doneEver.contains(part.id) : doneToday.contains(part.id),
+                                        snapshot: snapshot)
+                            }
                         }
                     }
                 } header: {
@@ -170,12 +178,40 @@ struct TasksView: View {
 
     // MARK: - Rows
 
-    private func row(_ task: TaskRecord, isDone: Bool, snapshot: ProgressSnapshot) -> some View {
+    /// "٢ من ٣" for a big task, nil for an ordinary one.
+    private func partsText(_ parts: [TaskRecord], done: Set<UUID>, everDone: Set<UUID>, anytime: Bool) -> String? {
+        guard !parts.isEmpty else { return nil }
+        let count = parts.filter { (anytime ? everDone : done).contains($0.id) }.count
+        return digits.format(String(localized: "\(count) من \(parts.count)"))
+    }
+
+    /// A small task under its big task: tick it here; editing goes through the big task.
+    private func partRow(_ part: TaskRecord, of parent: TaskRecord, isDone: Bool, snapshot: ProgressSnapshot) -> some View {
+        TaskRow(
+            title: part.title,
+            subtitle: "",
+            isDone: isDone,
+            isPart: true,
+            onToggle: { toggle(part, snapshot: snapshot) },
+            onEdit: { openEditor(parent) }
+        )
+        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            Button {
+                toggle(part, snapshot: snapshot)
+            } label: {
+                Label(isDone ? "إلغاء" : "تم", systemImage: isDone ? "arrow.uturn.backward" : "checkmark")
+            }
+            .tint(Theme.primary)
+        }
+    }
+
+    private func row(_ task: TaskRecord, isDone: Bool, snapshot: ProgressSnapshot, partsText: String? = nil) -> some View {
         TaskRow(
             title: task.title,
             subtitle: RepetitionText.summary(of: task.repetition, digits: digits),
             isDone: isDone,
             alarmTime: alarmTimeText(task),
+            partsText: partsText,
             onToggle: { toggle(task, snapshot: snapshot) },
             onEdit: { openEditor(task) }
         )
@@ -282,7 +318,7 @@ struct TasksView: View {
         doneEver: Set<UUID>,
         calendar: Calendar
     ) -> [TaskRecord] {
-        tasks.filter { task in
+        tasks.topLevel.filter { task in
             guard task.kind == kind else { return false }
             if task.repetition == nil {
                 if let end = task.endDay, today >= end { return false }
@@ -302,7 +338,7 @@ struct TasksView: View {
 
     /// One-off tasks dated after today.
     private func upcomingTasks(_ kind: TaskKind, today: DayKey) -> [TaskRecord] {
-        tasks
+        tasks.topLevel
             .filter { task in
                 guard task.kind == kind, task.endDay == nil, case .once(let day)? = task.repetition else { return false }
                 return day > today

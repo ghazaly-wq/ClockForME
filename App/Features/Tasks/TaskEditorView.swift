@@ -2,6 +2,13 @@ import HabitCore
 import SwiftData
 import SwiftUI
 
+/// A small task as it is being edited: `existingID` is set for one that is already saved.
+struct PartDraft: Identifiable, Equatable {
+    var id = UUID()
+    var existingID: UUID?
+    var title: String
+}
+
 struct TaskEditorView: View {
     let target: EditorTarget
 
@@ -32,6 +39,9 @@ struct TaskEditorView: View {
     @State private var alarmLoaded = false
     /// "Block my chosen apps from the alarm's time until this task is done" (main tasks with an alarm only).
     @State private var blocksApps = false
+    /// Small tasks: when there are any, this is a big task that is done when all of them are.
+    @State private var parts: [PartDraft] = []
+    @State private var partsLoaded = false
 
     init(target: EditorTarget) {
         self.target = target
@@ -134,12 +144,17 @@ struct TaskEditorView: View {
                     }
                 }
 
+                partsSection
+
                 Section("ملاحظات") {
                     TextField("ملاحظات (اختياري)", text: $notes, axis: .vertical)
                         .lineLimit(1...4)
                 }
             }
-            .onAppear(perform: loadLinkedAlarm)
+            .onAppear {
+                loadLinkedAlarm()
+                loadParts()
+            }
             .navigationTitle(isEditing ? "تعديل المهمة" : "مهمة جديدة")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -153,6 +168,91 @@ struct TaskEditorView: View {
             }
             .onChange(of: kind) { _, newKind in
                 if newKind == .main && scheduleType == .anytime { scheduleType = .once }
+            }
+        }
+    }
+
+    // MARK: - Small tasks
+
+    private var partsSection: some View {
+        Section {
+            ForEach($parts) { $part in
+                HStack(spacing: 10) {
+                    Image(systemName: "circle")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.textSecondary)
+                        .accessibilityHidden(true)
+                    TextField("مهمة صغيرة", text: $part.title)
+                }
+            }
+            .onDelete { parts.remove(atOffsets: $0) }
+            Button {
+                parts.append(PartDraft(title: ""))
+            } label: {
+                Label("أضف مهمة صغيرة", systemImage: "plus.circle.fill")
+                    .frame(minHeight: 44, alignment: .leading)
+            }
+            .buttonStyle(.bounce)
+            .foregroundStyle(Theme.primaryStrong)
+        } header: {
+            Text("المهمات الصغيرة")
+        } footer: {
+            Text(parts.isEmpty
+                 ? digits.format(String(localized: "أضف مهمات صغيرة لو المهمة تتكون من أجزاء. كل مهمة صغيرة تعطي \(ProgressRules.xpPerTask) خبرة، ولما تخلصها كلها تاخذ \(ProgressRules.xpPerCompoundTask) خبرة زيادة."))
+                 : String(localized: "المهمة الكبيرة تخلص لما تخلص كل المهمات الصغيرة. في نسبة اليوم تنحسب المهمات الصغيرة بدال الكبيرة. اسحب لليسار للحذف."))
+        }
+    }
+
+    private func loadParts() {
+        guard !partsLoaded else { return }
+        partsLoaded = true
+        guard case .edit(let task) = target else { return }
+        parts = allTasks.parts(of: task)
+            .filter { $0.endDay == nil }
+            .map { PartDraft(existingID: $0.id, title: $0.title) }
+    }
+
+    /// Saves the small tasks under `saved`. When the big task was split (it had history and its schedule
+    /// changed), small tasks with history stop today and a fresh copy starts under the new big task.
+    private func applyParts(to saved: TaskRecord, previous: TaskRecord?, repetition: Repetition?, today: DayKey) {
+        let oldParts = previous.map { allTasks.parts(of: $0).filter { $0.endDay == nil } } ?? []
+        let isSplit = previous != nil && previous !== saved
+        var partStart = today
+        if case .once(let day)? = repetition { partStart = day }
+
+        func makePart(_ title: String, order: Int) {
+            let part = TaskRecord(title: title, kind: kind, repetition: repetition, startDay: partStart, sortOrder: order)
+            part.parentID = saved.id
+            context.insert(part)
+        }
+
+        var kept = Set<UUID>()
+        for (order, draft) in parts.enumerated() {
+            let title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !title.isEmpty else { continue }
+            guard let id = draft.existingID, let part = oldParts.first(where: { $0.id == id }) else {
+                makePart(title, order: order)
+                continue
+            }
+            let partHasHistory = completions.contains { $0.taskID == part.id }
+            if isSplit && partHasHistory {
+                makePart(title, order: order)   // the old one stops below with the rest of the old big task
+                continue
+            }
+            kept.insert(part.id)
+            part.parentID = saved.id
+            part.title = title
+            part.sortOrder = order
+            part.kind = kind
+            part.repetition = repetition
+            if case .once(let day)? = repetition { part.startDay = day }
+        }
+
+        for part in oldParts where !kept.contains(part.id) {
+            if completions.contains(where: { $0.taskID == part.id }) {
+                part.endDay = today
+            } else {
+                context.delete(part)
             }
         }
     }
@@ -316,7 +416,7 @@ struct TaskEditorView: View {
             saved = task
         case .edit(let task):
             previous = task
-            let hasHistory = completions.contains { $0.taskID == task.id }
+            let hasHistory = task.hasHistory(tasks: allTasks, completions: completions)
             let scheduleChanged = task.kind != kind || task.repetition != repetition
             if hasHistory && scheduleChanged {
                 // Keep past days exactly as they were: stop the old task today and start a new one.
@@ -337,6 +437,7 @@ struct TaskEditorView: View {
                 saved = task
             }
         }
+        applyParts(to: saved, previous: previous, repetition: repetition, today: today)
         applyAlarm(to: saved, previous: previous, repetition: repetition, title: trimmed)
         try? context.save()
         dismiss()

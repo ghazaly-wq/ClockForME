@@ -18,6 +18,9 @@ public enum ProgressRules {
     public static let pointsPerTask = 1
     public static let xpPerCompleteDay = 20
     public static let pointsPerCompleteDay = 3
+    /// A compound ("big") task, on top of what each of its small tasks gave.
+    public static let xpPerCompoundTask = 15
+    public static let pointsPerCompoundTask = 1
     public static let milestones: [StreakMilestone] = [
         StreakMilestone(days: 7, xp: 50, points: 5),
         StreakMilestone(days: 14, xp: 100, points: 10),
@@ -91,14 +94,17 @@ public enum ProgressCalculator {
         completedTasks: Int,
         completeDays: Int,
         bestStreak: Int,
+        completedCompounds: Int = 0,
         spentPoints: Int = 0
     ) -> ProgressSummary {
         let reached = ProgressRules.milestones.filter { $0.days <= bestStreak }
         let xp = completedTasks * ProgressRules.xpPerTask
             + completeDays * ProgressRules.xpPerCompleteDay
+            + completedCompounds * ProgressRules.xpPerCompoundTask
             + reached.reduce(0) { $0 + $1.xp }
         let earnedPoints = completedTasks * ProgressRules.pointsPerTask
             + completeDays * ProgressRules.pointsPerCompleteDay
+            + completedCompounds * ProgressRules.pointsPerCompoundTask
             + reached.reduce(0) { $0 + $1.points }
         return summary(totalXP: xp, points: earnedPoints - spentPoints)
     }

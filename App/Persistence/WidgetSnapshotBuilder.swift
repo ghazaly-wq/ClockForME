@@ -26,21 +26,35 @@ enum WidgetSnapshotBuilder {
             calendar: calendar, extras: extras
         )
         let today = progress.today
-        let doneToday = Set(completions.filter { $0.day == today }.map(\.taskID))
+        let index = DoneIndex(tasks: tasks, completions: completions, calendar: calendar)
+        let doneToday = index.done(on: today)
 
-        let mainToday = tasks
+        let mainToday = tasks.topLevel
             .filter { $0.kind == .main && $0.repetition != nil && $0.spec.isScheduled(on: today, calendar: calendar) }
             .sorted { ($0.sortOrder, $0.createdAt) < ($1.sortOrder, $1.createdAt) }
 
-        let items = mainToday.map { task -> WidgetSnapshot.Item in
+        // A big task shows as its small tasks ("big: small"), so the widget's count and percent match the app.
+        let items = mainToday.flatMap { task -> [WidgetSnapshot.Item] in
             let dates = task.dueDates(on: today, provider: provider, calendar: calendar)
-            return WidgetSnapshot.Item(
-                id: task.id.uuidString,
-                title: task.title,
-                time: dates.first,
-                done: doneToday.contains(task.id),
-                times: dates.count > 1 ? dates : nil
-            )
+            let parts = index.parts(of: task, on: today)
+            guard !parts.isEmpty else {
+                return [WidgetSnapshot.Item(
+                    id: task.id.uuidString,
+                    title: task.title,
+                    time: dates.first,
+                    done: doneToday.contains(task.id),
+                    times: dates.count > 1 ? dates : nil
+                )]
+            }
+            return parts.map { part in
+                WidgetSnapshot.Item(
+                    id: part.id.uuidString,
+                    title: task.title + ": " + part.title,
+                    time: dates.first,
+                    done: doneToday.contains(part.id),
+                    times: dates.count > 1 ? dates : nil
+                )
+            }
         }
 
         let dayEnd = today.adding(days: 1, calendar: calendar)?

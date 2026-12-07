@@ -31,6 +31,9 @@ final class TaskRecord {
     var extraPrayersData: Data? = nil
     /// "Block my chosen apps from this task's time until it is done". Only meaningful for a task with an alarm time.
     var blocksApps: Bool = false
+    /// Set on a small task inside a compound ("big") task. A small task follows its big task's schedule and kind;
+    /// the big task is done when all its small tasks are (see `CompoundRules`).
+    var parentID: UUID? = nil
 
     init(
         id: UUID = UUID(),
@@ -114,7 +117,7 @@ extension TaskRecord {
         if let last = routineEnd, let after = last.adding(days: 1, calendar: Calendar.app) {
             stop = stop.map { min($0, after) } ?? after
         }
-        return TaskSpec(id: id, kind: kind, repetition: repetition, startDay: startDay, endDay: stop)
+        return TaskSpec(id: id, kind: kind, repetition: repetition, startDay: startDay, endDay: stop, parentID: parentID)
     }
 }
 

@@ -49,7 +49,7 @@ enum AlarmActions {
             return
         }
 
-        let hasHistory = completions.contains { $0.taskID == linked.id }
+        let hasHistory = linked.hasHistory(tasks: tasks, completions: completions)
         let scheduleChanged = linked.kind != .main || linked.repetition != repetition
         if hasHistory && scheduleChanged {
             linked.endDay = today
@@ -88,7 +88,7 @@ enum AlarmActions {
     ) {
         for task in tasks where task.alarmID == alarm.id {
             if deleteTask && task.endDay == nil {
-                let hadHistory = completions.contains { $0.taskID == task.id }
+                let hadHistory = task.hasHistory(tasks: tasks, completions: completions)
                 _ = TaskActions.delete(task, completions: completions, context: context, today: today)
                 if !hadHistory { continue }   // removed completely
             }
@@ -176,9 +176,13 @@ enum AlarmActions {
         let today = DayKey(date: Date(), calendar: calendar, dayStartHour: dayStartHour)
         let tasks = (try? context.fetch(FetchDescriptor<TaskRecord>())) ?? []
         let completions = (try? context.fetch(FetchDescriptor<CompletionRecord>())) ?? []
+        let index = DoneIndex(tasks: tasks, completions: completions, calendar: calendar)
+        let doneToday = index.byDay[today] ?? []
         for task in tasks where task.alarmID == alarmID && task.kind == .main && task.spec.isScheduled(on: today, calendar: calendar) {
-            if !completions.contains(where: { $0.taskID == task.id && $0.day == today }) {
-                context.insert(CompletionRecord(taskID: task.id, day: today))
+            // A big task is finished by finishing its small tasks.
+            let parts = index.parts(of: task, on: today)
+            for target in (parts.isEmpty ? [task] : parts) where !doneToday.contains(target.id) {
+                context.insert(CompletionRecord(taskID: target.id, day: today))
             }
         }
         try? context.save()
@@ -255,10 +259,14 @@ enum AlarmActions {
             if let pageID = task.pageID { ids += alarms.filter { $0.linkedPageID == pageID }.map(\.id) }
             if !ids.isEmpty { alarmsOfTask[task.id] = ids }
         }
+        // A big task counts as done on a day when all its small tasks are.
+        let index = DoneIndex(tasks: tasks, completions: completions)
         var keys = Set<String>()
-        for completion in completions {
-            for alarmID in alarmsOfTask[completion.taskID] ?? [] {
-                keys.insert(NotificationPlanner.doneKey(alarmID: alarmID, day: completion.day))
+        for day in index.byDay.keys {
+            for taskID in index.done(on: day) {
+                for alarmID in alarmsOfTask[taskID] ?? [] {
+                    keys.insert(NotificationPlanner.doneKey(alarmID: alarmID, day: day))
+                }
             }
         }
         return keys

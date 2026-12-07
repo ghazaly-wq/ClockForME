@@ -105,7 +105,7 @@ struct ProgressSnapshot {
         extras: ProgressExtras = .zero
     ) -> ProgressSnapshot {
         let today = DayKey(date: now, calendar: calendar, dayStartHour: dayStartHour)
-        let specs = tasks.map(\.spec)
+        let specs = tasks.specs
 
         var completedByDay: [DayKey: Set<UUID>] = [:]
         for completion in completions {
@@ -127,10 +127,14 @@ struct ProgressSnapshot {
 
         let streak = StreakEngine.compute(progressByDay: progressByDay, today: today, calendar: calendar)
         let history = HistoryStats.compute(progressByDay: progressByDay, today: today, calendar: calendar)
+        let completedCompounds = CompoundRules.completedCount(
+            specs: specs, completedByDay: completedByDay, through: today, calendar: calendar
+        )
         let base = ProgressCalculator.summary(
             completedTasks: completions.count,
             completeDays: streak.completeDays,
-            bestStreak: streak.best
+            bestStreak: streak.best,
+            completedCompounds: completedCompounds
         )
         let bonus = AchievementEvaluator.bonus(unlocked: extras.unlockedIDs)
         let summary = ProgressCalculator.summary(
@@ -140,7 +144,8 @@ struct ProgressSnapshot {
         let todayMain = progressByDay[today]
             ?? DayProgress.compute(day: today, specs: specs, completedIDs: completedByDay[today] ?? [], calendar: calendar)
 
-        let mainIDs = Set(tasks.filter { $0.kind == .main }.map(\.id))
+        // Small tasks of a main big task are main too (they follow its kind).
+        let mainIDs = Set(specs.filter { $0.kind == .main }.map(\.id))
         let secondaryCompleted = completions.filter { !mainIDs.contains($0.taskID) }.count
         var finishedAt: [DayKey: Date] = [:]
         for completion in completions where mainIDs.contains(completion.taskID) {

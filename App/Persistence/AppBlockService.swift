@@ -28,7 +28,7 @@ enum AppBlockService {
         calendar: Calendar = Calendar.app
     ) -> [BlockingTask] {
         let today = DayKey(date: now, calendar: calendar, dayStartHour: dayStartHour)
-        let doneToday = Set(completions.filter { $0.day == today }.map(\.taskID))
+        let doneToday = DoneIndex(tasks: tasks, completions: completions, calendar: calendar).done(on: today)
         let enabledAlarms = Set(alarms.filter(\.isEnabled).map(\.id))
 
         var due: [UUID: [Date]] = [:]
