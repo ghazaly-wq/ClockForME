@@ -177,61 +177,93 @@ final class PageRuntime {
     }
 }
 
-/// A text field for numbers: accepts Arabic or Western digits, keeps what he is typing,
-/// and writes a parsed value (or nothing when empty).
-struct NumberInput: View {
+/// A text field for numbers: accepts Arabic or Western digits and keeps exactly what he is typing.
+///
+/// It is a real UIKit text field (not SwiftUI's `TextField`), because inside a right-to-left row SwiftUI's field
+/// sometimes did not draw the digits until he left it. The value is handed to the page a moment after he pauses,
+/// or when he leaves the field, so a save and a redraw of the page never run on every digit.
+struct NumberInput: UIViewRepresentable {
     let placeholder: String
     let allowDecimal: Bool
     @Binding var value: Double?
     @Environment(\.digitStyle) private var digits
-    @State private var text = ""
-    @State private var commitTask: Task<Void, Never>?
-    @FocusState private var focused: Bool
 
-    var body: some View {
-        // The text is local to this field while he types. The value is handed to the page a moment after he
-        // pauses (or when he leaves the field), so a save and a redraw of the whole page never run on every digit.
-        TextField(placeholder, text: $text)
-            .keyboardType(allowDecimal ? .decimalPad : .numberPad)
-            .focused($focused)
-            .multilineTextAlignment(.leading)
-            .monospacedDigit()
-            .onAppear { text = display(value) }
-            .onChange(of: text) { _, _ in scheduleCommit() }
-            .onChange(of: focused) { _, isFocused in
-                if !isFocused { commit() }
-            }
-            .onChange(of: value) { _, newValue in
-                // Only rewrite the text when the change came from elsewhere (not from typing).
-                if !focused { text = display(newValue) }
-            }
-            .onDisappear { commit() }
-            .toolbar {
-                ToolbarItemGroup(placement: .keyboard) {
-                    if focused {
-                        Spacer()
-                        Button("تم") { focused = false }
-                    }
-                }
-            }
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> UITextField {
+        let field = UITextField()
+        field.delegate = context.coordinator
+        field.borderStyle = .none
+        field.backgroundColor = .clear
+        field.textAlignment = .natural
+        field.adjustsFontForContentSizeCategory = true
+        field.font = UIFont.monospacedDigitSystemFont(
+            ofSize: UIFont.preferredFont(forTextStyle: .body).pointSize, weight: .regular
+        )
+        field.textColor = UIColor(Theme.textPrimary)
+        field.tintColor = UIColor(Theme.primaryStrong)
+        field.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
+
+        let bar = UIToolbar()
+        bar.sizeToFit()
+        bar.items = [
+            UIBarButtonItem(systemItem: .flexibleSpace),
+            UIBarButtonItem(title: "تم", style: .done, target: context.coordinator, action: #selector(Coordinator.done))
+        ]
+        field.inputAccessoryView = bar
+        return field
     }
 
-    private func scheduleCommit() {
-        commitTask?.cancel()
-        commitTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(400))
-            if !Task.isCancelled { commit() }
+    func updateUIView(_ field: UITextField, context: Context) {
+        context.coordinator.parent = self
+        field.keyboardType = allowDecimal ? .decimalPad : .numberPad
+        field.attributedPlaceholder = NSAttributedString(
+            string: placeholder,
+            attributes: [.foregroundColor: UIColor(Theme.textSecondary).withAlphaComponent(0.6)]
+        )
+        // Never rewrite what he is typing; only follow outside changes (clear fields, loading a session…).
+        if !field.isFirstResponder {
+            let shown = value.map { NumberFormatting.string($0, style: digits) } ?? ""
+            if field.text != shown { field.text = shown }
         }
     }
 
-    private func commit() {
-        commitTask?.cancel()
-        commitTask = nil
-        let parsed = NumberFormatting.parse(text)
-        if parsed != value { value = parsed }
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextField, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? 60, height: max(22, uiView.intrinsicContentSize.height))
     }
 
-    private func display(_ number: Double?) -> String {
-        number.map { NumberFormatting.string($0, style: digits) } ?? ""
+    @MainActor
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        var parent: NumberInput
+        private var pending: Task<Void, Never>?
+
+        init(_ parent: NumberInput) { self.parent = parent }
+
+        @objc func changed(_ field: UITextField) {
+            pending?.cancel()
+            pending = Task { [weak self, weak field] in
+                try? await Task.sleep(for: .milliseconds(400))
+                guard !Task.isCancelled, let self, let field else { return }
+                self.commit(field)
+            }
+        }
+
+        @objc func done() {
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        }
+
+        func textFieldDidEndEditing(_ field: UITextField) {
+            pending?.cancel()
+            commit(field)
+            // Show the value the way the page keeps it (digit style, no trailing dot).
+            field.text = parent.value.map { NumberFormatting.string($0, style: parent.digits) } ?? ""
+        }
+
+        private func commit(_ field: UITextField) {
+            let parsed = NumberFormatting.parse(field.text ?? "")
+            if parsed != parent.value { parent.value = parsed }
+        }
     }
 }

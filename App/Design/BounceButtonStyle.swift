@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A light "bounce" for every button: it shrinks a little while pressed and springs back when released.
+/// A light "bounce" for every button: it shrinks clearly (to 82%) while pressed and springs back when released.
 /// With Reduce Motion on, nothing moves; the button only dims while pressed.
 ///
 /// - `.bounce`: keeps the label exactly as drawn (replaces `.plain` and `.borderless`).
@@ -11,10 +11,10 @@ struct BounceButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(reduceMotion || !configuration.isPressed ? 1 : 0.94)
+            .scaleEffect(reduceMotion || !configuration.isPressed ? 1 : 0.82)
             .opacity(reduceMotion && configuration.isPressed ? 0.6 : 1)
             .animation(
-                reduceMotion ? .easeOut(duration: 0.1) : .spring(response: 0.28, dampingFraction: 0.55),
+                reduceMotion ? .easeOut(duration: 0.1) : .spring(response: 0.38, dampingFraction: 0.38),
                 value: configuration.isPressed
             )
     }
@@ -36,10 +36,10 @@ struct BouncePillButtonStyle: ButtonStyle {
                 Capsule().fill(prominent ? Theme.primaryStrong : Theme.primaryStrong.opacity(0.15))
             )
             .opacity(isEnabled ? 1 : 0.45)
-            .scaleEffect(reduceMotion || !configuration.isPressed ? 1 : 0.94)
+            .scaleEffect(reduceMotion || !configuration.isPressed ? 1 : 0.82)
             .opacity(reduceMotion && configuration.isPressed ? 0.6 : 1)
             .animation(
-                reduceMotion ? .easeOut(duration: 0.1) : .spring(response: 0.28, dampingFraction: 0.55),
+                reduceMotion ? .easeOut(duration: 0.1) : .spring(response: 0.38, dampingFraction: 0.38),
                 value: configuration.isPressed
             )
     }
