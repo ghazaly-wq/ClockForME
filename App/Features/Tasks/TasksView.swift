@@ -277,6 +277,7 @@ struct TasksView: View {
             }
             .font(.subheadline.bold())
             .foregroundStyle(Theme.primaryStrong)
+            .buttonStyle(.bounce)
             .frame(minHeight: 44)
         }
         .padding(.horizontal, 18)

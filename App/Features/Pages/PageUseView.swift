@@ -110,6 +110,7 @@ struct PageUseView: View {
                 Button("جلسة جديدة") { startNewSession() }
                     .font(.footnote.bold())
                     .foregroundStyle(Theme.primaryStrong)
+                    .buttonStyle(.bounce)
                     .frame(minHeight: 44)
             }
         }

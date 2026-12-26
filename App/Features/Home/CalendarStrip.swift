@@ -143,6 +143,7 @@ struct CalendarStrip: View {
                 Button("رجوع لليوم") { selected = nil }
                     .font(.subheadline.bold())
                     .foregroundStyle(Theme.primaryStrong)
+                    .buttonStyle(.bounce)
                     .frame(minHeight: 44)
             }
             if scheduled.isEmpty {

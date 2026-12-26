@@ -261,6 +261,7 @@ struct AlarmsView: View {
                 Button(button, action: action)
                     .font(.subheadline.bold())
                     .foregroundStyle(Theme.primaryStrong)
+                    .buttonStyle(.bounce)
                     .frame(minHeight: 44, alignment: .leading)
             }
         }
@@ -332,6 +333,7 @@ struct AlarmsView: View {
             }
             .font(.subheadline.bold())
             .foregroundStyle(Theme.primaryStrong)
+            .buttonStyle(.bounce)
             .frame(minHeight: 44)
         }
         .padding(.horizontal, 18)

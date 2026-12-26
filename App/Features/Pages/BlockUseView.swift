@@ -340,6 +340,7 @@ struct BlockUseView: View {
                 Button("مسح") { runtime.set(nil, for: block.id) }
                     .font(.subheadline.bold())
                     .foregroundStyle(Theme.primaryStrong)
+                    .buttonStyle(.bounce)
                     .frame(minHeight: 44)
             }
         } else {
