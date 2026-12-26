@@ -14,12 +14,13 @@ struct CalcBlockView: View {
     }
 
     var body: some View {
-        let tab = page.tabs.first { $0.id == runtime.session.tabID } ?? page.tabs.first
+        let tab = page.tabs.first { $0.id == runtime.tabID } ?? page.tabs.first
         let blocks = (tab?.blocks ?? []).flattened
+        let session = runtime.session
         let value = CalcEngine.displayValue(
-            of: block, blocks: blocks, current: runtime.session, sessions: runtime.allSessions, calendar: Calendar.app
+            of: block, blocks: blocks, current: session, sessions: runtime.allSessions, calendar: Calendar.app
         )
-        let lookup = CalcEngine.lookup(for: runtime.session, among: runtime.allSessions + [runtime.session], blocks: blocks)
+        let lookup = CalcEngine.lookup(for: session, among: runtime.allSessions + [session], blocks: blocks)
         let goal = CalcEngine.target(of: block, blocks: blocks, lookup: lookup)
         let unit = block.unit.isEmpty ? "" : " " + block.unit
 

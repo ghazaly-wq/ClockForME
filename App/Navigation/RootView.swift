@@ -317,6 +317,7 @@ struct RootView: View {
         }
         // Catches achievements earned while the app was closed or from older history.
         .task(id: refreshTick) {
+            SessionCounter.shared.refresh(context: context)
             let result = AchievementActions.syncFromStore(context: context, now: Date(), dayStartHour: dayStartHour)
             router.present(achievements: result.unlocked, newLevel: result.newLevel)
         }

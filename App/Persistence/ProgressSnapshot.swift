@@ -29,12 +29,12 @@ struct ProgressExtras {
 
     init(
         unlocks: [AchievementUnlockRecord], purchases: [PurchaseRecord], rewards: [RewardRecord],
-        pages: [PageRecord] = [], sessions: [PageSessionRecord] = []
+        pages: [PageRecord] = [], finishedSessions: Int = 0
     ) {
         unlockedIDs = Set(unlocks.map(\.achievementID))
         spentPoints = purchases.reduce(0) { $0 + $1.price } + rewards.reduce(0) { $0 + $1.claimedCost }
         pagesCreated = pages.filter { !$0.isTemplate }.count
-        pageSessions = sessions.filter(\.isFinished).count
+        pageSessions = finishedSessions
     }
 
     @MainActor
@@ -43,8 +43,10 @@ struct ProgressExtras {
         let purchases = (try? context.fetch(FetchDescriptor<PurchaseRecord>())) ?? []
         let rewards = (try? context.fetch(FetchDescriptor<RewardRecord>())) ?? []
         let pages = (try? context.fetch(FetchDescriptor<PageRecord>())) ?? []
-        let sessions = (try? context.fetch(FetchDescriptor<PageSessionRecord>())) ?? []
-        return ProgressExtras(unlocks: unlocks, purchases: purchases, rewards: rewards, pages: pages, sessions: sessions)
+        return ProgressExtras(
+            unlocks: unlocks, purchases: purchases, rewards: rewards, pages: pages,
+            finishedSessions: SessionCounter.count(context: context)
+        )
     }
 }
 
@@ -105,6 +107,97 @@ struct ProgressSnapshot {
         extras: ProgressExtras = .zero
     ) -> ProgressSnapshot {
         let today = DayKey(date: now, calendar: calendar, dayStartHour: dayStartHour)
+        let core = ProgressCore.make(tasks: tasks, completions: completions, today: today, calendar: calendar)
+        let bonus = AchievementEvaluator.bonus(unlocked: extras.unlockedIDs)
+        return ProgressSnapshot(
+            today: today,
+            todayMain: core.todayMain,
+            streak: core.streak,
+            summary: ProgressCalculator.summary(
+                totalXP: core.base.totalXP + bonus.xp,
+                points: core.base.points + bonus.points - extras.spentPoints
+            ),
+            baseSummary: core.base,
+            history: core.history,
+            progressByDay: core.progressByDay,
+            completedTasks: completions.count,
+            unlockedIDs: extras.unlockedIDs,
+            secondaryCompleted: core.secondaryCompleted,
+            timing: core.timing,
+            pagesCreated: extras.pagesCreated,
+            pageSessions: extras.pageSessions
+        )
+    }
+}
+
+/// The expensive part of a snapshot: a walk over every day since the first task. Several screens, the widgets and
+/// every tick ask for it with the same data, so the latest results are kept in memory (never on disk) and reused
+/// while nothing they depend on has changed.
+private struct ProgressCore {
+    let todayMain: DayProgress
+    let streak: StreakResult
+    let base: ProgressSummary
+    let history: HistoryStats
+    let progressByDay: [DayKey: DayProgress]
+    let secondaryCompleted: Int
+    let timing: AchievementTiming.Counts
+
+    private struct Location: Hashable {
+        let latitude: Double
+        let longitude: Double
+
+        static func saved() -> Location? {
+            PrayerLocation.load().map { Location(latitude: $0.latitude, longitude: $0.longitude) }
+        }
+    }
+
+    private static let lock = NSLock()
+    private static var recent: [(key: Int, core: ProgressCore)] = []
+
+    static func make(tasks: [TaskRecord], completions: [CompletionRecord], today: DayKey, calendar: Calendar) -> ProgressCore {
+        let location = Location.saved()
+        let key = inputKey(tasks: tasks, completions: completions, today: today, calendar: calendar, location: location)
+        lock.lock()
+        let found = recent.first { $0.key == key }?.core
+        lock.unlock()
+        if let found { return found }
+        let core = compute(tasks: tasks, completions: completions, today: today, calendar: calendar, location: location)
+        lock.lock()
+        recent.insert((key, core), at: 0)
+        if recent.count > 3 { recent.removeLast() }
+        lock.unlock()
+        return core
+    }
+
+    /// Every input `compute` reads. A field added to `TaskRecord.spec` must be added here too.
+    private static func inputKey(
+        tasks: [TaskRecord], completions: [CompletionRecord], today: DayKey, calendar: Calendar, location: Location?
+    ) -> Int {
+        var hasher = Hasher()
+        hasher.combine(today)
+        hasher.combine(calendar.timeZone)
+        hasher.combine(location)
+        hasher.combine(tasks.count)
+        for task in tasks {
+            hasher.combine(task.id)
+            hasher.combine(task.kindRaw)
+            hasher.combine(task.repetitionData)
+            hasher.combine(task.startDayISO)
+            hasher.combine(task.endDayISO)
+            hasher.combine(task.routineEndISO)
+            hasher.combine(task.parentID)
+        }
+        for completion in completions {
+            hasher.combine(completion.taskID)
+            hasher.combine(completion.dayISO)
+            hasher.combine(completion.completedAt)
+        }
+        return hasher.finalize()
+    }
+
+    private static func compute(
+        tasks: [TaskRecord], completions: [CompletionRecord], today: DayKey, calendar: Calendar, location: Location?
+    ) -> ProgressCore {
         let specs = tasks.specs
 
         var completedByDay: [DayKey: Set<UUID>] = [:]
@@ -136,11 +229,6 @@ struct ProgressSnapshot {
             bestStreak: streak.best,
             completedCompounds: completedCompounds
         )
-        let bonus = AchievementEvaluator.bonus(unlocked: extras.unlockedIDs)
-        let summary = ProgressCalculator.summary(
-            totalXP: base.totalXP + bonus.xp,
-            points: base.points + bonus.points - extras.spentPoints
-        )
         let todayMain = progressByDay[today]
             ?? DayProgress.compute(day: today, specs: specs, completedIDs: completedByDay[today] ?? [], calendar: calendar)
 
@@ -152,28 +240,17 @@ struct ProgressSnapshot {
             guard progressByDay[completion.day]?.state == .complete else { continue }
             finishedAt[completion.day] = max(finishedAt[completion.day] ?? .distantPast, completion.completedAt)
         }
-        let defaults = UserDefaults.standard
-        let provider: AdhanPrayerTimes? = defaults.bool(forKey: SettingsKey.hasPrayerLocation)
-            ? AdhanPrayerTimes(
-                latitude: defaults.double(forKey: SettingsKey.prayerLatitude),
-                longitude: defaults.double(forKey: SettingsKey.prayerLongitude))
-            : nil
+        let provider = location.map { AdhanPrayerTimes(latitude: $0.latitude, longitude: $0.longitude) }
         let timing = AchievementTiming.counts(finishedAt: finishedAt, provider: provider, calendar: calendar)
 
-        return ProgressSnapshot(
-            today: today,
+        return ProgressCore(
             todayMain: todayMain,
             streak: streak,
-            summary: summary,
-            baseSummary: base,
+            base: base,
             history: history,
             progressByDay: progressByDay,
-            completedTasks: completions.count,
-            unlockedIDs: extras.unlockedIDs,
             secondaryCompleted: secondaryCompleted,
-            timing: timing,
-            pagesCreated: extras.pagesCreated,
-            pageSessions: extras.pageSessions
+            timing: timing
         )
     }
 }

@@ -94,9 +94,11 @@ enum PageTimerNotifier {
 @MainActor
 @Observable
 final class PageRuntime {
-    var session: PageSession
+    private let values: SessionValues
     /// Finished sessions of this page (for "last time" hints, charts and the history list).
-    var history: [PageSession]
+    var history: [PageSession] { didSet { refreshLastValues() } }
+    /// What he entered last time, by block id. Worked out once, not on every redraw.
+    private var lastValues: [String: BlockValue] = [:]
     /// Every stored session of this page (any state), for calc blocks that look back over the week.
     var allSessions: [PageSession] = []
     var timerEnds: [UUID: Date] = [:]
@@ -104,21 +106,71 @@ final class PageRuntime {
     private var stopwatchBase: [UUID: Double] = [:]
 
     init(session: PageSession, history: [PageSession]) {
-        self.session = session
+        self.values = SessionValues(session)
         self.history = history
+        // From the parameter, not from `values`: this may run while a view is drawing, and reading the values there
+        // would make that view depend on all of them.
+        lastValues = PageLogic.lastValues(in: history, pageID: session.pageID, before: session)
     }
 
-    func value(_ id: UUID) -> BlockValue? { session.value(for: id) }
+    /// The whole session. A view that reads this redraws on every value, so blocks read `value(_:)` instead.
+    var session: PageSession {
+        get { values.session }
+        set {
+            let isAnother = newValue.id != values.id
+            values.replace(with: newValue)
+            if isAnother { refreshLastValues() }
+            scheduleSave()
+        }
+    }
+
+    var tabID: UUID { values.tabID }
+    var isFinished: Bool { values.isFinished }
+
+    func value(_ id: UUID) -> BlockValue? { values.value(for: id) }
 
     func set(_ value: BlockValue?, for id: UUID) {
-        session.set(value, for: id)
+        values.set(value, for: id)
+        scheduleSave()
     }
 
-    func number(_ id: UUID) -> Double { PageLogic.number(of: id, in: session) }
+    func number(_ id: UUID) -> Double { value(id)?.asNumber ?? 0 }
 
     /// What he entered for this block last time (nil if never).
-    func last(_ id: UUID) -> BlockValue? {
-        PageLogic.lastValue(of: id, in: history, pageID: session.pageID, before: session)
+    func last(_ id: UUID) -> BlockValue? { lastValues[id.uuidString] }
+
+    private func refreshLastValues() {
+        let session = values.session
+        lastValues = PageLogic.lastValues(in: history, pageID: session.pageID, before: session)
+    }
+
+    // MARK: Saving
+
+    /// Writes the session to the database. Nil for a preview, which is never saved.
+    @ObservationIgnored var save: ((PageSession) -> Void)?
+    @ObservationIgnored private var needsSave = false
+    @ObservationIgnored private var pendingSave: Task<Void, Never>?
+
+    /// Saves a moment after the last change, so typing never waits for the database. The task keeps this object
+    /// alive on purpose: a change made just before the page closed is still written.
+    private func scheduleSave() {
+        guard save != nil else { return }
+        needsSave = true
+        pendingSave?.cancel()
+        pendingSave = Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            if !Task.isCancelled { self.saveNow() }
+        }
+    }
+
+    /// Writes any unsaved change right away. Call it before anything that could lose it: finishing, leaving the
+    /// page or its tab, a new session, the app going to the background.
+    func saveNow() {
+        pendingSave?.cancel()
+        pendingSave = nil
+        guard needsSave else { return }
+        needsSave = false
+        save?(values.session)
     }
 
     // MARK: Timers
@@ -177,6 +229,40 @@ final class PageRuntime {
     }
 }
 
+/// Makes a page's runtime the first time it is asked for. `PageUseView.init` runs again on every refresh, and making
+/// the runtime there decoded the page's whole history each time only to throw it away.
+@MainActor
+final class PageRuntimeHolder {
+    private var made: PageRuntime?
+
+    nonisolated init() {}
+
+    func runtime(_ make: () -> PageRuntime) -> PageRuntime {
+        if let made { return made }
+        let new = make()
+        made = new
+        return new
+    }
+}
+
+/// How long the app was busy after each number typed in a page (shown in the diagnostics screen).
+@MainActor
+enum TypingPerformance {
+    private(set) static var milliseconds: [Double] = []
+
+    static func measure(_ work: () -> Void) {
+        let start = Date()
+        work()
+        // The first turn of the main queue after this redraws the page; the second one runs when that is over.
+        DispatchQueue.main.async {
+            DispatchQueue.main.async {
+                milliseconds.append(Date().timeIntervalSince(start) * 1000)
+                if milliseconds.count > 20 { milliseconds.removeFirst() }
+            }
+        }
+    }
+}
+
 /// A text field for numbers: accepts Arabic or Western digits and keeps exactly what he is typing.
 ///
 /// It is a real UIKit text field (not SwiftUI's `TextField`), because inside a right-to-left row SwiftUI's field
@@ -189,6 +275,15 @@ struct NumberInput: UIViewRepresentable {
     @Environment(\.digitStyle) private var digits
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    /// Hands over the number being typed right now, without closing the keyboard.
+    @MainActor static func commitActive() { Coordinator.active?.commitNow() }
+
+    /// Hands over the number being typed and closes the keyboard.
+    @MainActor static func endEditing() {
+        commitActive()
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
 
     func makeUIView(context: Context) -> UITextField {
         let field = UITextField()
@@ -238,6 +333,9 @@ struct NumberInput: UIViewRepresentable {
     final class Coordinator: NSObject, UITextFieldDelegate {
         var parent: NumberInput
         private var pending: Task<Void, Never>?
+        /// The field being typed in, if any.
+        fileprivate static weak var active: Coordinator?
+        private weak var field: UITextField?
 
         init(_ parent: NumberInput) { self.parent = parent }
 
@@ -254,16 +352,28 @@ struct NumberInput: UIViewRepresentable {
             UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         }
 
+        func textFieldDidBeginEditing(_ field: UITextField) {
+            self.field = field
+            Self.active = self
+        }
+
+        func commitNow() {
+            pending?.cancel()
+            if let field { commit(field) }
+        }
+
         func textFieldDidEndEditing(_ field: UITextField) {
             pending?.cancel()
             commit(field)
+            if Self.active === self { Self.active = nil }
             // Show the value the way the page keeps it (digit style, no trailing dot).
             field.text = parent.value.map { NumberFormatting.string($0, style: parent.digits) } ?? ""
         }
 
         private func commit(_ field: UITextField) {
             let parsed = NumberFormatting.parse(field.text ?? "")
-            if parsed != parent.value { parent.value = parsed }
+            guard parsed != parent.value else { return }
+            TypingPerformance.measure { parent.value = parsed }
         }
     }
 }

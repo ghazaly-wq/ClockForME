@@ -16,7 +16,8 @@ struct PageUseView: View {
     @Query private var tasks: [TaskRecord]
     @Query private var completions: [CompletionRecord]
     @Query private var alarms: [AlarmRecord]
-    @State private var runtime: PageRuntime
+    @State private var holder = PageRuntimeHolder()
+    @Environment(\.scenePhase) private var scenePhase
     @State private var savedFlash = false
     @State private var finishNote: String?
 
@@ -24,14 +25,31 @@ struct PageUseView: View {
         self.page = page
         self.tab = tab
         self.sessionRecords = sessionRecords
-        let hour = UserDefaults.standard.integer(forKey: SettingsKey.dayStartHour)
-        let today = DayKey(date: Date(), calendar: Calendar.app, dayStartHour: hour)
-        let existing = PageActions.latestSession(pageID: page.id, tabID: tab.id, day: today, records: sessionRecords)
-        let session = existing ?? PageSession(pageID: page.id, tabID: tab.id, day: today)
-        _runtime = State(initialValue: PageRuntime(
-            session: session,
-            history: PageActions.finishedSessions(pageID: page.id, records: sessionRecords)
-        ))
+    }
+
+    private var runtime: PageRuntime { holder.runtime(makeRuntime) }
+
+    private func makeRuntime() -> PageRuntime {
+        let today = DayKey(date: Date(), calendar: Calendar.app, dayStartHour: dayStartHour)
+        let sessions = sessionRecords.filter { $0.pageID == page.id }.compactMap(\.session)
+        let existing = sessions
+            .filter { $0.tabID == tab.id && $0.day == today }
+            .max { $0.startedAt < $1.startedAt }
+        let runtime = PageRuntime(
+            session: existing ?? PageSession(pageID: page.id, tabID: tab.id, day: today),
+            history: sessions.filter(\.isFinished)
+        )
+        runtime.allSessions = sessions
+        let context = self.context
+        runtime.save = { PageActions.upsert($0, context: context) }
+        return runtime
+    }
+
+    /// Everything typed so far is handed over and written, including the number still being typed.
+    private func saveEverything() {
+        NumberInput.commitActive()
+        runtime.flushStopwatches(now: Date())
+        runtime.saveNow()
     }
 
     private var finishedKey: Int {
@@ -67,25 +85,19 @@ struct PageUseView: View {
             }
         }
         .animation(.easeInOut(duration: 0.25), value: finishNote)
-        .onChange(of: runtime.session) { _, newValue in
-            PageActions.upsert(newValue, records: sessionRecords, context: context)
+        .onChange(of: finishedKey) { _, _ in refreshSessions() }
+        .onChange(of: sessionRecords.count) { _, _ in refreshSessions() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { saveEverything() }
         }
-        .onChange(of: finishedKey) { _, _ in
-            runtime.history = PageActions.finishedSessions(pageID: page.id, records: sessionRecords)
-        }
-        .onAppear { refreshAllSessions() }
-        .onChange(of: sessionRecords.count) { _, _ in refreshAllSessions() }
-        .onDisappear {
-            runtime.flushStopwatches(now: Date())
-            PageActions.upsert(runtime.session, records: sessionRecords, context: context)
-        }
+        .onDisappear { saveEverything() }
     }
 
     // MARK: - Pieces
 
     @ViewBuilder
     private var statusBar: some View {
-        let finished = runtime.session.isFinished
+        let finished = runtime.isFinished
         HStack(spacing: 8) {
             Image(systemName: finished ? "checkmark.seal.fill" : "pencil.and.list.clipboard")
                 .foregroundStyle(Theme.primaryStrong)
@@ -124,6 +136,8 @@ struct PageUseView: View {
     // MARK: - Actions
 
     private func startNewSession() {
+        NumberInput.endEditing()
+        runtime.saveNow()
         let day = DayKey(date: Date(), calendar: Calendar.app, dayStartHour: dayStartHour)
         runtime.session = PageSession(pageID: page.id, tabID: tab.id, day: day)
     }
@@ -144,17 +158,21 @@ struct PageUseView: View {
             let today = DayKey(date: Date(), calendar: Calendar.app, dayStartHour: dayStartHour)
             PageActions.addSecondaryTask(title: title, tasks: tasks, context: context, today: today)
         case .clearFields:
+            NumberInput.endEditing()
             runtime.session = PageLogic.cleared(runtime.session)
+            runtime.saveNow()
         }
     }
 
     private func finishSession() {
+        // The last digits may still be in the field.
+        NumberInput.endEditing()
         let now = Date()
         runtime.flushStopwatches(now: now)
         var session = PageLogic.pruned(runtime.session, keeping: page)
         if session.finishedAt == nil { session.finishedAt = now }
         runtime.session = session
-        PageActions.upsert(session, records: sessionRecords, context: context)
+        runtime.saveNow()
         let note = PageActions.finishNote(pageID: page.id, tasks: tasks, completions: completions, now: now, dayStartHour: dayStartHour)
         switch note {
         case .completed: showFinishNote("انحفظت الجلسة وتمّت المهمة ✓")
@@ -169,8 +187,10 @@ struct PageUseView: View {
         }
     }
 
-    private func refreshAllSessions() {
-        runtime.allSessions = sessionRecords.filter { $0.pageID == page.id }.compactMap(\.session)
+    private func refreshSessions() {
+        let sessions = sessionRecords.filter { $0.pageID == page.id }.compactMap(\.session)
+        runtime.allSessions = sessions
+        runtime.history = sessions.filter(\.isFinished)
     }
 
     private func showFinishNote(_ text: String) {
