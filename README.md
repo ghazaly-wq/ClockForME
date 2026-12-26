@@ -32,6 +32,11 @@ is no server of ours.
 |---|---|
 | **Tasks** | Main and secondary tasks. Repetition: once, weekly (any weekdays), monthly (any days). Secondary tasks can be "anytime, until done". **Compound tasks** hold small tasks. Drag to reorder, filters (all / main / secondary), undo delete. |
 | **Alarms** | Real alarms through **AlarmKit** that ring even in Silent mode, or notification-only alarms. Time can be a clock time or **relative to prayers** ("30 min before Fajr"), on one or several prayers, or several clock times a day. Each time can become its own small task. Routines can have an end date. An alarm can be a **main-task alarm** that creates and keeps a linked main task. If that task is already done for the day, the alarm does not ring that day (undo the task and it rings again). |
+| **Categories** | The owner's own task categories (name, symbol, color), chosen in the task, alarm and page editors, with a filter on the Tasks page. |
+| **Small-task options** | Each small task can ring, notify or stay silent on its own, with its own time, name, note, challenge, stop destination and app lock. |
+| **Do not disturb** | Ringing alarms arrive as notifications while it is on: a switch, plus automatic "from - to" times that can follow prayers. |
+| **Gradual start** | Optional: features open one level at a time up to level 15, where the mode ends by itself. Existing data is never locked. |
+| **First-run tour** | An interactive tour led by the app's own green character; the owner creates his first real tasks in it. It can be replayed from Settings. |
 | **Challenge alarms** | The alarm keeps ringing until a challenge is solved: math, walking steps, typing a phrase, shaking the phone, or memorizing digits. A **stop destination** can open a link, an app URL, or a Shortcut afterwards. |
 | **App blocking** | A main task with an alarm can lock chosen apps until it is done, through a Shortcuts automation. |
 | **AI (your own key)** | An assistant that builds pages, an AI block inside pages with its own instructions, and food calorie and macro lookup. |
@@ -64,7 +69,7 @@ Sunday. Text fields accept any language.
 | Prayer times | [`adhan-swift`](https://github.com/batoulapps/adhan-swift) 1.5: Umm al-Qura method, Shafi'i Asr |
 | Project generation | **XcodeGen** (`project.yml`). The `.xcodeproj` is not committed. |
 | CI | GitHub Actions on `macos-26` |
-| Tests | XCTest, about 260 unit tests on the `HabitCore` package |
+| Tests | XCTest, about 290 unit tests on the `HabitCore` package |
 
 **Minimum iOS:** 26.1 (AlarmKit and the APIs used require iOS 26). iPhone only, portrait.
 
@@ -249,6 +254,15 @@ The widget extension does **not** link HabitCore. Logic it needs is mirrored in 
   The task editor's alarm (`ScheduleFields(allowsSeveralClockTimes:showsPartsSwitch:)`) and the alarm editor
   both offer "أضف وقت" and the "كل وقت مهمة صغيرة" switch.
 
+- **Small-task options** (`SlotCustom`): kept in `AlarmRule.slotCustom` by `AlarmSlot.key` (also in `PageSchedule`), or in
+  `TaskRecord.customData` for a typed small task. A small task with options of its own gets a **derived** alarm
+  (`AlarmRecord.partTaskID`), and the big task's alarm leaves that time to it (`SlotCustom.leavesParent`, applied in
+  `NotificationPlanner.slotFires`). `AlarmActions.syncPartAlarms` is the only place that creates, updates or removes
+  these alarms. It reads everything fresh, can run any number of times, and every save, delete and undo ends there. Never edit
+  such an alarm directly, and add `partTaskID == nil` when looking for a page's alarm by `linkedPageID`.
+- **Categories** (`CategoryRecord`, `TaskRecord.categoryID`, `PageDefinition.categoryID`): small tasks go by their big
+  task's. Deleting a category keeps its tasks. The filter (`CategoryFilter`) resets on every launch.
+
 ### 6.2 Streak (`StreakEngine`)
 | Day state | Effect |
 |---|---|
@@ -272,6 +286,12 @@ There are intentionally **no streak freezes or skips**.
 - Titles: مبتدئ 1–4 · مثابر 5–9 · منضبط 10–19 · متقن 20–34 · قدوة 35–49 · أسطورة 50+.
 - Displayed totals = history + achievement bonuses − spent points. Achievements are judged on the **base
   level** (without achievement XP) to avoid a feedback loop.
+
+### 6.3b Gradual start (`FeatureGate`)
+- `AppFeature.unlockLevel` is the whole table. A new feature needs a case there and a lock in the UI: `.gated(_:)` for a view,
+  `GatedSection` / `LockedRow` in a Form, `Gate.guarded` for a picker.
+- Lock only creating and changing. Pass `inUse:` so something the owner already uses stays open.
+- `highestLevel` never goes down, so a feature that opened can't lock again.
 
 ### 6.4 Achievements
 About 50 entries in `AchievementCatalog`, with **stable string ids** (`tasks.100`, `streak.30`, `run.7`,
@@ -314,6 +334,10 @@ prayer-based items show their wording instead of a time and aren't scheduled.
 - One-time alarms switch themselves off after ringing.
 - Replanning happens on launch, on foreground, on day change, on any relevant change, and during
   background refresh (about every 6 hours; iOS decides the exact time).
+
+- **Do not disturb** (`QuietSchedule`, stored as JSON text in `SettingsKey.quietSchedule`): the planner decides for each ring
+  whether it arrives as an alarm or a notification (`plan(delivering:quiet:)`), before its limit is applied. The stored alarms never
+  change. It is ignored when notifications aren't allowed, so an alarm is never lost.
 
 ### 6.8 Challenge alarms
 | Kind | Range | Notes |
@@ -517,6 +541,11 @@ whole history at once. Make sure that's what you want.
 | Notification-only alarms | `App/Services/AlarmNotifier.swift` |
 | App block (apps locked until a task is done) | `HabitCore/Tasks/AppBlock.swift`, `App/Persistence/AppBlockService.swift`, `App/Services/BlockStatusIntent.swift`, `Features/AppBlock/AppBlockView.swift`, `RootView` |
 | Challenges | `HabitCore/Alarms/AlarmChallenge.swift`, `Features/Alarms/ChallengeSection.swift`, `Features/Challenges/ChallengeView.swift` |
+| Categories and filter | `App/Persistence/CategoryModels.swift`, `Features/Categories/CategoryViews.swift`, `HabitCore/Tasks/CategoryFilter.swift` |
+| Small-task options | `HabitCore/Alarms/SlotCustom.swift`, `Features/Tasks/SmallTaskOptions.swift`, `AlarmActions.syncPartAlarms` |
+| Do not disturb | `HabitCore/Alarms/QuietSchedule.swift`, `Features/Settings/QuietViews.swift` |
+| Gradual start | `HabitCore/Progress/FeatureGate.swift`, `App/Services/Gradual.swift` |
+| Tour and character | `HabitCore/Tour/TourScript.swift`, `Features/Tour/*` |
 | Page blocks | `HabitCore/Pages/PageSchema.swift`, `Features/Pages/BlockUseView.swift`, `BlockConfigView.swift`, `PageSupport.swift` |
 | Page templates | `HabitCore/Pages/PageTemplates.swift` |
 | Home screen | `Features/Home/HomeView.swift`, `CalendarStrip.swift` |
@@ -543,6 +572,11 @@ whole history at once. Make sure that's what you want.
 |---|---|
 | **المهمات** | مهمات رئيسية وفرعية، ومهمات كبيرة فيها مهمات صغيرة. التكرار: مرة وحدة، أسبوعي (أي أيام)، شهري (أي تواريخ). الفرعية ممكن تكون "بدون موعد لين تنجزها". ترتيب بالسحب، وفلترة (الكل / الرئيسية / الفرعية)، وتراجع عن الحذف. |
 | **التنبيهات** | منبهات حقيقية عن طريق **AlarmKit** ترن حتى لو الجوال صامت، أو تنبيه إشعار فقط. الوقت إما ساعة عادية أو **بالنسبة للصلاة** ("قبل الفجر بـ 30 دقيقة")، على صلاة وحدة أو أكثر، أو أكثر من ساعة في اليوم، وكل وقت ممكن يصير مهمة صغيرة. والمنبه ما يرن إذا مهمته خلصت. الروتين ممكن يكون له تاريخ نهاية. والتنبيه ممكن يكون **تنبيه مهمة رئيسية** يسوي مهمة مرتبطة فيه ويحدّثها. |
+| **التصنيفات** | تصنيفات يسويها المالك (اسم ورمز ولون)، يختارها من محرر المهمة أو التنبيه أو الصفحة، وزر «تصفية» في صفحة المهمات. |
+| **تخصيص المهمة الصغيرة** | كل مهمة صغيرة تقدر تكون منبه أو إشعار أو بدون تنبيه لحالها، ولها وقتها واسمها وملاحظتها وتحديها ووجهتها وقفلها. |
+| **عدم الإزعاج** | المنبهات تجي إشعارات وهو شغال: مفتاح، وأوقات تلقائية «من - إلى» تقدر تتبع الصلاة. |
+| **البدء بالتدريج** | اختياري: الميزات تنفتح مستوى مستوى لين المستوى ١٥، وبعدها يطفى لحاله. اللي موجود من قبل ما ينقفل. |
+| **الجولة التعريفية** | جولة تفاعلية مع شخصية التطبيق الخضراء، يسوي فيها المالك أول مهماته. تنعاد من الإعدادات. |
 | **منبهات التحدي** | المنبه يظل يرن لين تحل تحدي: معادلات، أو مشي خطوات، أو كتابة جملة، أو هز الجوال، أو حفظ أرقام. و**وجهة الإيقاف** تفتح رابط أو تطبيق أو اختصار بعدها. |
 | **قفل التطبيقات** | المهمة الرئيسية اللي لها تنبيه تقدر تقفل تطبيقات تختارها لين تخلص، عن طريق أتمتة في الاختصارات. |
 | **الذكاء الاصطناعي (بمفتاحك)** | مساعد يبني الصفحات، وقطعة ذكاء داخل الصفحة، وبحث عن سعرات وماكروز الأكل. المزودين: Google AI وChatGPT وKimi وQwen وDeepSeek، والمفاتيح في Keychain. |
@@ -735,6 +769,11 @@ SwiftData ─► WidgetSnapshotBuilder ─► WidgetSnapshot.json (حاوية Ap
 - **أوقات التنبيه كمهمات صغيرة:** التنبيه يرن في كل `slot` (صلاة أو ساعة، ومنها `extraClockTimes`). مع `splitIntoParts`
   ووقتين أو أكثر، تنعمل مهمة صغيرة لكل وقت، وإنجازها يسكّت رنّتها بس.
 
+- **تخصيص المهمة الصغيرة** (`SlotCustom`): محفوظ في `AlarmRule.slotCustom` بمفتاح الوقت (وفي `PageSchedule`)، أو في
+  `TaskRecord.customData` للصغيرة المكتوبة. الصغيرة المخصصة لها تنبيه **مشتق** (`AlarmRecord.partTaskID`)، وتنبيه الكبيرة يترك لها وقتها.
+  `AlarmActions.syncPartAlarms` هو المكان الوحيد اللي يسوي هالتنبيهات أو يحذفها، ولا تعدلها مباشرة.
+- **التصنيفات** (`CategoryRecord`، `TaskRecord.categoryID`): الصغيرة تتبع تصنيف الكبيرة. حذف التصنيف ما يحذف مهماته.
+
 ### ٦.٢ الستريك (`StreakEngine`)
 | حالة اليوم | التأثير |
 |---|---|
@@ -757,6 +796,10 @@ SwiftData ─► WidgetSnapshotBuilder ─► WidgetSnapshot.json (حاوية Ap
 - الألقاب: مبتدئ ١–٤ · مثابر ٥–٩ · منضبط ١٠–١٩ · متقن ٢٠–٣٤ · قدوة ٣٥–٤٩ · أسطورة ٥٠+.
 - المعروض = التاريخ + مكافآت الإنجازات − النقاط المصروفة. والإنجازات تنحكم على **المستوى الأساسي** (بدون خبرة
   الإنجازات) عشان ما تصير حلقة.
+
+### ٦.٣ ب البدء بالتدريج (`FeatureGate`)
+- الجدول كله في `AppFeature.unlockLevel`. أي ميزة جديدة تحتاج حالة فيه وقفل في الواجهة (`.gated` أو `GatedSection` أو `Gate.guarded`).
+- اقفل الإنشاء والتغيير بس، ومرر `inUse:` عشان اللي يستخدمه المالك يبقى مفتوح. وأعلى مستوى وصله ما ينزل.
 
 ### ٦.٤ الإنجازات
 تقريباً ٥٠ في `AchievementCatalog`، و**معرّفاتها النصية ثابتة** (`tasks.100`، `streak.30`، `run.7`،
@@ -795,6 +838,9 @@ SwiftData ─► WidgetSnapshotBuilder ─► WidgetSnapshot.json (حاوية Ap
 - التنبيه اللي لمرة وحدة يطفي نفسه بعد ما يرن.
 - إعادة التخطيط تصير عند التشغيل، والرجوع للتطبيق، وتغير اليوم، وأي تغيير مهم، والتحديث الخلفي (تقريباً كل ٦
   ساعات، والوقت الفعلي يحدده iOS).
+
+- **عدم الإزعاج** (`QuietSchedule`): المخطط يقرر لكل رنة لحالها هل تجي منبه أو إشعار، والتنبيهات المحفوظة ما تتغير. وإذا إذن الإشعارات
+  متوقف يتجاهله، عشان ما يضيع منبه.
 
 ### ٦.٨ منبهات التحدي
 | النوع | المدى | ملاحظات |
