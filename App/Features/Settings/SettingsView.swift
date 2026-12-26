@@ -6,6 +6,8 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @AppStorage(SettingsKey.signatureReminderEnabled) private var signatureReminder = true
+    @AppStorage(SettingsKey.alarmSound) private var alarmSound = ""
+    var gate = Gate()
     @State private var confirmReset = false
     @State private var confirmResetFinal = false
     @AppStorage(SettingsKey.appearance) private var appearanceRaw = AppearanceMode.system.rawValue
@@ -55,10 +57,16 @@ struct SettingsView: View {
                     Text(digits.format(String(localized: "الساعة اللي يبدأ فيها يومك الجديد. مثلاً لو اخترت 03:00، المهمات اللي تنجزها بعد منتصف الليل تحسب لليوم السابق.")))
                 }
 
+                GradualSettingsSection()
+
                 QuietSettingsSection()
 
                 Section("المنبه") {
-                    NavigationLink("صوت المنبه") { AlarmSoundView() }
+                    if gate.isOpen(.alarmSound) || !alarmSound.isEmpty {
+                        NavigationLink("صوت المنبه") { AlarmSoundView() }
+                    } else {
+                        LockedRow(feature: .alarmSound)
+                    }
                     NavigationLink("تشخيص المنبهات") { AlarmDiagnosticsView() }
                 }
 
@@ -92,6 +100,7 @@ struct SettingsView: View {
                     Text("لما يكون تنبيه المهمة على أكثر من صلاة (مثلاً الظهر والعصر والعشاء). الأول يعرض كل الأوقات في سطر المهمة بدل الأول بس. والثاني يخلي «المهمة القادمة» في الرئيسية وشاشة القفل والويدجت تنتقل لوقت الصلاة الجاية بعد ما يمر الأول.")
                 }
 
+                GatedSection(feature: .appBlock) {
                 Section {
                     Toggle("قفل التطبيقات", isOn: $appBlockEnabled)
                     NavigationLink("كيف أفعّل القفل؟") { AppBlockGuideView() }
@@ -100,13 +109,16 @@ struct SettingsView: View {
                 } footer: {
                     Text("لما يكون على مهمة «اقفل التطبيقات لين أخلصها» وفات وقتها، تطلع شاشة تخليك تخلّصها أول لما تفتح التطبيق. تطفيه يوقف كل القفل من غير ما تغيّر المهام.")
                 }
+                }
 
+                GatedSection(feature: .ai) {
                 Section {
                     NavigationLink("مفاتيح الذكاء الاصطناعي") { AIKeysView() }
                 } header: {
                     Text("الذكاء الاصطناعي")
                 } footer: {
                     Text("تضيف مفاتيحك الخاصة من Google AI أو ChatGPT أو Kimi أو Qwen أو DeepSeek، وميزات الذكاء الاصطناعي الجاية تستخدمها.")
+                }
                 }
 
                 Section {

@@ -27,9 +27,14 @@ enum SmallTaskText {
 struct SmallTaskRows: View {
     let rule: AlarmRule
     @Binding var customs: [String: SlotCustom]
+    var gate = Gate()
     @Environment(\.digitStyle) private var digits
 
     var body: some View {
+        if !gate.isOpen(.smallTaskOptions), customs.isEmpty { LockedRow(feature: .smallTaskOptions) } else { rows }
+    }
+
+    private var rows: some View {
         ForEach(rule.slots, id: \.key) { slot in
             let custom = customs[slot.key] ?? SlotCustom()
             let name = AlarmActions.slotTitle(slot, rule: rule)
@@ -58,6 +63,7 @@ struct SmallTaskOptionsView: View {
     /// The time the big task's alarm gives it; nil for a small task the owner typed.
     let slotTime: TimeSpec?
     @Binding var custom: SlotCustom
+    var gate = Gate()
     @Environment(\.digitStyle) private var digits
 
     private var isTyped: Bool { slotTime == nil }
@@ -122,7 +128,11 @@ struct SmallTaskOptionsView: View {
                         text: Binding(get: { custom.note ?? "" }, set: { custom.note = $0.isEmpty ? nil : $0 }), axis: .vertical
                     )
                     .lineLimit(1...3)
-                    Toggle("اقفل التطبيقات لين أخلصها", isOn: $custom.blocksApps)
+                    if custom.blocksApps || gate.isOpen(.appBlock) {
+                        Toggle("اقفل التطبيقات لين أخلصها", isOn: $custom.blocksApps)
+                    } else {
+                        LockedRow(feature: .appBlock)
+                    }
                 } footer: {
                     Text("القفل يبدأ من وقت هذي المهمة الصغيرة. التفاصيل في الإعدادات ← قفل التطبيقات.")
                 }

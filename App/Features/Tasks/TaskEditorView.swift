@@ -16,6 +16,8 @@ struct TaskEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Environment(\.digitStyle) private var digits
+    @Environment(AppRouter.self) private var router
+    private var gate = Gate()
     @AppStorage(SettingsKey.dayStartHour) private var dayStartHour = 0
     @Query private var completions: [CompletionRecord]
     @Query private var allTasks: [TaskRecord]
@@ -104,9 +106,9 @@ struct TaskEditorView: View {
                 }
 
                 Section("النوع") {
-                    Picker("النوع", selection: $kind) {
+                    Picker("النوع", selection: gate.guarded($kind, router: router) { $0 == .secondary ? .secondaryTasks : nil }) {
                         Text("رئيسية").tag(TaskKind.main)
-                        Text("فرعية").tag(TaskKind.secondary)
+                        Text(gate.label(String(localized: "فرعية"), .secondaryTasks)).tag(TaskKind.secondary)
                     }
                     .pickerStyle(.segmented)
                     .disabled(linkedAlarm != nil)
@@ -119,13 +121,13 @@ struct TaskEditorView: View {
                         .foregroundStyle(Theme.textSecondary)
                 }
 
-                CategorySection(categoryID: $categoryID)
+                GatedSection(feature: .categories, inUse: categoryID != nil) { CategorySection(categoryID: $categoryID) }
 
                 Section("التكرار") {
-                    Picker("التكرار", selection: $scheduleType) {
+                    Picker("التكرار", selection: gate.guarded($scheduleType, router: router) { $0 == .monthly ? .monthly : nil }) {
                         Text("مرة واحدة").tag(ScheduleType.once)
                         Text("أسبوعي").tag(ScheduleType.weekly)
-                        Text("شهري").tag(ScheduleType.monthly)
+                        Text(gate.label(String(localized: "شهري"), .monthly)).tag(ScheduleType.monthly)
                         if kind == .secondary {
                             Text("بدون موعد").tag(ScheduleType.anytime)
                         }
@@ -146,16 +148,18 @@ struct TaskEditorView: View {
                             allowsSeveralClockTimes: true, showsPartsSwitch: kind == .main
                         )
                         if kind == .main {
+                            GatedSection(feature: .appBlock, inUse: blocksApps) {
                             Section {
                                 Toggle("اقفل التطبيقات لين أخلصها", isOn: $blocksApps)
                             } footer: {
                                 Text("من وقت التنبيه، إذا فتحت تطبيق من اللي اخترتها في أتمتة الاختصارات تطلع لك شاشة تخليك تخلّص المهمة أول. التفاصيل في الإعدادات ← قفل التطبيقات.")
                             }
+                            }
                         }
                     }
                 }
 
-                partsSection
+                GatedSection(feature: .smallTasks, inUse: !parts.isEmpty) { partsSection }
 
                 Section("ملاحظات") {
                     TextField("ملاحظات (اختياري)", text: $notes, axis: .vertical)
@@ -215,7 +219,13 @@ struct TaskEditorView: View {
                         }
                     }
                     if scheduleType != .anytime {
-                        Button { customizing = part.id } label: {
+                        Button {
+                            if gate.isOpen(.smallTaskOptions) || !part.custom.isDefault {
+                                customizing = part.id
+                            } else {
+                                router.showLocked(.smallTaskOptions)
+                            }
+                        } label: {
                             Image(systemName: "slider.horizontal.3")
                                 .foregroundStyle(Theme.primaryStrong)
                                 .frame(width: 44, height: 44)

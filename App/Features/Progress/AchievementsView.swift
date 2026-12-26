@@ -12,8 +12,17 @@ struct AchievementsView: View {
     @Query private var purchases: [PurchaseRecord]
     @Query private var pages: [PageRecord]
     @Query(sort: \RewardRecord.createdAt) private var rewards: [RewardRecord]
+    var gate = Gate()
     @State private var showStats = false
     @State private var rewardEditor: RewardEditorTarget?
+
+    private static func feature(_ segment: AchievementsSegment) -> AppFeature? {
+        switch segment {
+        case .achievements: return nil
+        case .rewards: return .rewards
+        case .shop: return .shop
+        }
+    }
 
     var body: some View {
         @Bindable var router = router
@@ -43,11 +52,12 @@ struct AchievementsView: View {
                     .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 }
                 .buttonStyle(.bounce)
+                .gated(.statistics)
 
-                Picker("القسم", selection: $router.achievementsSegment) {
+                Picker("القسم", selection: gate.guarded($router.achievementsSegment, router: router, Self.feature)) {
                     Text("الإنجازات").tag(AchievementsSegment.achievements)
-                    Text("جوائزي").tag(AchievementsSegment.rewards)
-                    Text("المتجر").tag(AchievementsSegment.shop)
+                    Text(gate.label(String(localized: "جوائزي"), .rewards)).tag(AchievementsSegment.rewards)
+                    Text(gate.label(String(localized: "المتجر"), .shop)).tag(AchievementsSegment.shop)
                 }
                 .pickerStyle(.segmented)
 

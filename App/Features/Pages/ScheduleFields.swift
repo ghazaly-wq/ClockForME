@@ -14,6 +14,8 @@ struct ScheduleFields: View {
     var showsPartsSwitch = false
 
     @Environment(\.digitStyle) private var digits
+    @Environment(AppRouter.self) private var router
+    var gate = Gate()
     @AppStorage(SettingsKey.hasPrayerLocation) private var hasLocation = false
 
     private enum TimeKind: Hashable { case clock, prayer }
@@ -142,16 +144,17 @@ struct ScheduleFields: View {
     @ViewBuilder
     private var repetitionSections: some View {
         Section("التكرار") {
-            Picker("التكرار", selection: repeatKind) {
+            Picker("التكرار", selection: gate.guarded(repeatKind, router: router) { $0 == .monthly ? .monthly : nil }) {
                 Text("مرة واحدة").tag(RepeatKind.once)
                 Text("أسبوعي").tag(RepeatKind.weekly)
-                Text("شهري").tag(RepeatKind.monthly)
+                Text(gate.label(String(localized: "شهري"), .monthly)).tag(RepeatKind.monthly)
             }
             .pickerStyle(.segmented)
             repeatDetails
         }
 
         if !isOnce {
+            GatedSection(feature: .routineEnd, inUse: schedule.endDay != nil) {
             Section {
                 Toggle("نهاية الروتين", isOn: Binding(
                     get: { schedule.endDay != nil },
@@ -174,6 +177,7 @@ struct ScheduleFields: View {
                      ? "بعد هذا اليوم يوقف تنبيه الصفحة ومهمتها تلقائياً."
                      : "بدون نهاية: يستمر لين تغيّر الموعد أو تحذفه.")
             }
+            }
         }
     }
 
@@ -191,6 +195,10 @@ struct ScheduleFields: View {
         if chosen.contains(prayer) {
             guard chosen.count > 1 else { return }   // at least one prayer
             chosen.remove(prayer)
+        } else if !gate.isOpen(.severalTimes) {
+            // One prayer only: choosing another replaces it.
+            guard chosen.count == 1 else { return router.showLocked(.severalTimes) }
+            chosen = [prayer]
         } else {
             chosen.insert(prayer)
         }
@@ -215,7 +223,7 @@ struct ScheduleFields: View {
     private var prayerControls: some View {
         let parts = prayerParts
         VStack(alignment: .leading, spacing: 8) {
-            Text("الصلاة (تقدر تختار أكثر من وحدة)")
+            Text(gate.isOpen(.severalTimes) ? "الصلاة (تقدر تختار أكثر من وحدة)" : "الصلاة")
                 .font(.subheadline)
                 .foregroundStyle(Theme.textSecondary)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 8)], spacing: 8) {
@@ -226,6 +234,7 @@ struct ScheduleFields: View {
                 }
             }
         }
+        if !gate.isOpen(.severalTimes) { LockedRow(feature: .severalTimes) }
         Picker("متى", selection: Binding(get: { parts.1 }, set: { setPrayer(direction: $0) })) {
             Text("قبل").tag(Direction.before)
             Text("بعد").tag(Direction.after)

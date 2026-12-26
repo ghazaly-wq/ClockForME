@@ -33,6 +33,9 @@ enum SettingsKey {
     static let soundEffectsEnabled = "soundEffectsEnabled"
     /// `QuietSchedule` as JSON text ("do not disturb").
     static let quietSchedule = "quietSchedule"
+    /// "Gradual start": on or off, and the highest level reached while it is on.
+    static let gradualModeOn = "gradualModeOn"
+    static let gradualHighestLevel = "gradualHighestLevel"
 }
 
 extension AppearanceMode {
@@ -56,6 +59,7 @@ struct AppRootModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .modifier(ToastHost())
             .environment(\.layoutDirection, .rightToLeft)
             .environment(\.locale, Locale(identifier: "ar_SA"))
             .environment(\.digitStyle, DigitStyle(storedValue: digitRaw))

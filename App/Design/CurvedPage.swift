@@ -50,6 +50,7 @@ struct CurvedHeader: View {
                 }
             }
             Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: 2) {
             HStack(spacing: 0) {
                 ForEach(extraButtons) { button in
                     headerButton(symbol: button.symbol, label: button.label, action: button.action)
@@ -58,6 +59,8 @@ struct CurvedHeader: View {
                     headerButton(symbol: "plus", label: "إضافة", action: onAdd)
                 }
                 headerButton(symbol: "gearshape.fill", label: "الإعدادات", action: onSettings)
+            }
+            GradualBadge()
             }
         }
         .padding(.horizontal, 20)

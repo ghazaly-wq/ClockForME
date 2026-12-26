@@ -9,8 +9,8 @@ struct HabitsApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
-                .environment(environment.router)
                 .appRoot()
+                .environment(environment.router)
         }
         .modelContainer(environment.container)
     }

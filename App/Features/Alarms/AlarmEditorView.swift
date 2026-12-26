@@ -20,6 +20,8 @@ struct AlarmEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Environment(\.digitStyle) private var digits
+    @Environment(AppRouter.self) private var router
+    private var gate = Gate()
     @AppStorage(SettingsKey.hasPrayerLocation) private var hasLocation = false
     @Query private var allTasks: [TaskRecord]
     @Query private var completions: [CompletionRecord]
@@ -162,16 +164,17 @@ struct AlarmEditorView: View {
                 }
 
                 Section("التكرار") {
-                    Picker("التكرار", selection: $repeatKind) {
+                    Picker("التكرار", selection: gate.guarded($repeatKind, router: router) { $0 == .monthly ? .monthly : nil }) {
                         Text("مرة واحدة").tag(RepeatKind.once)
                         Text("أسبوعي").tag(RepeatKind.weekly)
-                        Text("شهري").tag(RepeatKind.monthly)
+                        Text(gate.label(String(localized: "شهري"), .monthly)).tag(RepeatKind.monthly)
                     }
                     .pickerStyle(.segmented)
                     repeatDetails
                 }
 
                 if repeatKind != .once {
+                    GatedSection(feature: .routineEnd, inUse: hasEnd) {
                     Section {
                         Toggle("نهاية الروتين", isOn: $hasEnd.animation())
                         if hasEnd {
@@ -186,6 +189,7 @@ struct AlarmEditorView: View {
                         Text(hasEnd
                              ? "التنبيه (والمهمة المرتبطة فيه) يوقف بعد هذا اليوم تلقائياً."
                              : "بدون نهاية: يستمر يرن لين تحذفه أو توقفه.")
+                    }
                     }
                 }
 
@@ -207,7 +211,7 @@ struct AlarmEditorView: View {
                 }
 
                 if isMainTask {
-                    CategorySection(categoryID: $categoryID)
+                    GatedSection(feature: .categories, inUse: categoryID != nil) { CategorySection(categoryID: $categoryID) }
                     PartsSwitchSection(isOn: $splitIntoParts, rule: previewRule, customs: $slotCustom)
                 }
             }
@@ -244,17 +248,25 @@ struct AlarmEditorView: View {
     @ViewBuilder
     private var prayerControls: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("الصلاة (تقدر تختار أكثر من وحدة)")
+            Text(gate.isOpen(.severalTimes) ? "الصلاة (تقدر تختار أكثر من وحدة)" : "الصلاة")
                 .font(.subheadline)
                 .foregroundStyle(Theme.textSecondary)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 8)], spacing: 8) {
                 ForEach(Prayer.allCases, id: \.self) { prayer in
                     ChoiceChip(label: AlarmText.name(of: prayer), isSelected: prayers.contains(prayer)) {
-                        if prayers.contains(prayer) { prayers.remove(prayer) } else { prayers.insert(prayer) }
+                        if prayers.contains(prayer) {
+                            prayers.remove(prayer)
+                        } else if !prayers.isEmpty, !gate.isOpen(.severalTimes) {
+                            // One prayer only: choosing another replaces it.
+                            if prayers.count == 1 { prayers = [prayer] } else { router.showLocked(.severalTimes) }
+                        } else {
+                            prayers.insert(prayer)
+                        }
                     }
                 }
             }
         }
+        if !gate.isOpen(.severalTimes) { LockedRow(feature: .severalTimes) }
         Picker("متى", selection: $direction) {
             Text("قبل").tag(Direction.before)
             Text("بعد").tag(Direction.after)

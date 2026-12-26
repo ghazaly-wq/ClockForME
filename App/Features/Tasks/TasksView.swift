@@ -59,6 +59,7 @@ struct TasksView: View {
         }
     }
 
+    var gate = Gate()
     @State private var filter: TaskFilter = .all
     /// Not saved: the page always starts with every task, so none looks lost the next day.
     @State private var categoryFilter: CategoryFilter = .all
@@ -101,7 +102,7 @@ struct TasksView: View {
                         Text("الفرعية").tag(TaskFilter.secondary)
                     }
                     .pickerStyle(.segmented)
-                    filterButton
+                    filterButton.gated(.categories)
                 }
                 if categoryFilter != .all { activeFilterChip(tags) }
             }
@@ -204,7 +205,7 @@ struct TasksView: View {
     private var newTarget: EditorTarget {
         var category: UUID?
         if case .only(let id) = categoryFilter { category = id }
-        return .new(filter == .secondary ? .secondary : .main, category: category)
+        return .new(filter == .secondary && gate.isOpen(.secondaryTasks) ? .secondary : .main, category: category)
     }
 
     private var filterButton: some View {

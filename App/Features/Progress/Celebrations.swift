@@ -132,6 +132,18 @@ struct LevelUpSheet: View {
                 .font(.title.bold())
                 .foregroundStyle(Theme.primaryStrong)
 
+            if info.endedGradual {
+                Text("انفتح لك كل شي، وانتهى وضع التدريج!")
+                    .font(.headline)
+                    .foregroundStyle(Theme.textPrimary)
+                    .multilineTextAlignment(.center)
+            } else if !info.opened.isEmpty {
+                Text(String(localized: "انفتح لك: ") + info.opened.map(\.arabicName).joined(separator: "، "))
+                    .font(.headline)
+                    .foregroundStyle(Theme.textPrimary)
+                    .multilineTextAlignment(.center)
+            }
+
             Button {
                 dismiss()
             } label: {
@@ -144,7 +156,7 @@ struct LevelUpSheet: View {
         .padding(28)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.surface.ignoresSafeArea())
-        .presentationDetents([.medium])
+        .presentationDetents(info.opened.isEmpty ? [.medium] : [.medium, .large])
         .accessibilityElement(children: .contain)
         .onAppear {
             UINotificationFeedbackGenerator().notificationOccurred(.success)

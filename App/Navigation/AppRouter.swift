@@ -6,6 +6,9 @@ struct LevelUpInfo: Identifiable, Equatable {
     let id = UUID()
     let level: Int
     let title: LevelTitle
+    /// What this level opened in "gradual start".
+    var opened: [AppFeature] = []
+    var endedGradual = false
 }
 
 struct UnlockInfo: Identifiable {
@@ -39,6 +42,11 @@ final class AppRouter {
     var selectedTab: AppTab = .home
     var showSettings = false
     var showDayComplete = false
+    /// The list of what "gradual start" opens.
+    var showGradual = false
+    /// A short message at the top of whatever is on screen.
+    private(set) var toastTask: Task<Void, Never>?
+    var toast: ToastInfo?
     var levelUp: LevelUpInfo?
     var unlock: UnlockInfo?
     /// Kept in the router so it survives a theme change rebuilding the views.
@@ -78,13 +86,35 @@ final class AppRouter {
     }
 
     private func show(achievements: [AchievementDef], newLevel: ProgressSummary?) {
-        let info = newLevel.map { LevelUpInfo(level: $0.level, title: $0.title) }
+        let info = newLevel.map { summary -> LevelUpInfo in
+            let change = GradualStore.reach(level: summary.level)
+            return LevelUpInfo(
+                level: summary.level, title: summary.title, opened: change.opened, endedGradual: change.finished
+            )
+        }
         if !achievements.isEmpty {
             pendingLevelUp = info
             unlock = UnlockInfo(achievements: achievements)
         } else if let info {
             levelUp = info
         }
+    }
+
+    func showToast(_ text: String, symbol: String) {
+        let info = ToastInfo(text: text, symbol: symbol)
+        toast = info
+        AccessibilityNotification.Announcement(text).post()
+        toastTask?.cancel()
+        toastTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            if !Task.isCancelled, self?.toast?.id == info.id { self?.toast = nil }
+        }
+    }
+
+    /// Tapping something "gradual start" hasn't opened yet.
+    func showLocked(_ feature: AppFeature) {
+        let digits = DigitStyle(storedValue: UserDefaults.standard.string(forKey: SettingsKey.digitStyle) ?? "")
+        showToast(LockedText.message(feature, digits: digits), symbol: "lock.fill")
     }
 
     func unlockSheetClosed() {
