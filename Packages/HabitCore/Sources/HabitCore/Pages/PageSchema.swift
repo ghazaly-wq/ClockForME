@@ -373,20 +373,23 @@ public struct PageDefinition: Codable, Equatable, Identifiable, Sendable {
     public var pinnedToHome: Bool
     /// First day the rotation counts from.
     public var anchorDay: DayKey
+    /// Category of the page's main task.
+    public var categoryID: UUID?
 
     public init(
         schemaVersion: Int = pageSchemaVersion, id: UUID = UUID(), name: String, emoji: String = "📄",
         accent: String = "green", tabs: [PageTab] = [], rotatesTabs: Bool = false, schedule: PageSchedule? = nil,
         isMainTask: Bool = false, pinnedToHome: Bool = false,
-        anchorDay: DayKey = DayKey(year: 2026, month: 1, day: 1)
+        anchorDay: DayKey = DayKey(year: 2026, month: 1, day: 1), categoryID: UUID? = nil
     ) {
         self.schemaVersion = schemaVersion; self.id = id; self.name = name; self.emoji = emoji; self.accent = accent
         self.tabs = tabs; self.rotatesTabs = rotatesTabs; self.schedule = schedule; self.isMainTask = isMainTask
         self.pinnedToHome = pinnedToHome; self.anchorDay = anchorDay
+        self.categoryID = categoryID
     }
 
     enum CodingKeys: String, CodingKey {
-        case schemaVersion, id, name, emoji, accent, tabs, rotatesTabs, schedule, isMainTask, pinnedToHome, anchorDay
+        case schemaVersion, id, name, emoji, accent, tabs, rotatesTabs, schedule, isMainTask, pinnedToHome, anchorDay, categoryID
     }
 
     public init(from decoder: Decoder) throws {
@@ -402,6 +405,7 @@ public struct PageDefinition: Codable, Equatable, Identifiable, Sendable {
         isMainTask = try c.decodeIfPresent(Bool.self, forKey: .isMainTask) ?? false
         pinnedToHome = try c.decodeIfPresent(Bool.self, forKey: .pinnedToHome) ?? false
         anchorDay = try c.decodeIfPresent(DayKey.self, forKey: .anchorDay) ?? DayKey(year: 2026, month: 1, day: 1)
+        categoryID = try c.decodeIfPresent(UUID.self, forKey: .categoryID)
     }
 
     /// Every block of every tab, containers flattened.

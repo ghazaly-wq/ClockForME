@@ -101,6 +101,10 @@ struct PageSettingsView: View {
                     }
                 }
 
+                if page.schedule != nil, page.isMainTask {
+                    CategorySection(categoryID: $page.categoryID)
+                }
+
                 Section {
                     Toggle("تثبيت في الرئيسية", isOn: $page.pinnedToHome)
                 }

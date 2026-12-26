@@ -31,6 +31,7 @@ struct TaskEditorView: View {
     @State private var weekdays: Set<Weekday> = Set(Weekday.allCases)
     @State private var monthDays: Set<Int> = [1]
     @State private var notes = ""
+    @State private var categoryID: UUID?
     // The alarm made from inside the task (time, prayers, ringing or notification only).
     @State private var alarmEnabled = false
     @State private var alarmSchedule = PageSchedule(repetition: .daily, time: .currentClock())
@@ -46,12 +47,14 @@ struct TaskEditorView: View {
     init(target: EditorTarget) {
         self.target = target
         switch target {
-        case .new(let kind):
+        case .new(let kind, let category):
             _kind = State(initialValue: kind)
+            _categoryID = State(initialValue: category)
         case .edit(let task):
             _title = State(initialValue: task.title)
             _kind = State(initialValue: task.kind)
             _notes = State(initialValue: task.notes)
+            _categoryID = State(initialValue: task.categoryID)
             _blocksApps = State(initialValue: task.blocksApps)
             switch task.repetition {
             case nil:
@@ -112,6 +115,8 @@ struct TaskEditorView: View {
                         .font(.caption)
                         .foregroundStyle(Theme.textSecondary)
                 }
+
+                CategorySection(categoryID: $categoryID)
 
                 Section("التكرار") {
                     Picker("التكرار", selection: $scheduleType) {
@@ -456,6 +461,7 @@ struct TaskEditorView: View {
                 saved = task
             }
         }
+        saved.categoryID = categoryID
         applyParts(to: saved, previous: previous, repetition: repetition, today: today)
         applyAlarm(to: saved, previous: previous, repetition: repetition, title: trimmed)
         try? context.save()

@@ -26,6 +26,7 @@ enum AlarmActions {
     /// the old task stops today and a new one starts.
     static func syncLinkedTask(
         for alarm: AlarmRecord,
+        categoryID: UUID?,
         tasks: [TaskRecord],
         completions: [CompletionRecord],
         context: ModelContext,
@@ -45,6 +46,7 @@ enum AlarmActions {
             task.extraPrayers = alarm.extraPrayers
             task.extraClockTimes = alarm.extraClockTimes
             task.routineEnd = alarm.endDay
+            task.categoryID = categoryID
             context.insert(task)
             syncSlotParts(of: task, rule: alarm.rule, tasks: tasks, completions: completions, context: context, today: today)
             try? context.save()
@@ -62,6 +64,7 @@ enum AlarmActions {
             task.extraPrayers = alarm.extraPrayers
             task.extraClockTimes = alarm.extraClockTimes
             task.routineEnd = alarm.endDay
+            task.categoryID = categoryID
             context.insert(task)
             // The old task keeps its past; its per-time small tasks stop with it, the new task gets fresh ones.
             syncSlotParts(of: linked, rule: nil, tasks: tasks, completions: completions, context: context, today: today)
@@ -72,6 +75,7 @@ enum AlarmActions {
             linked.extraPrayers = alarm.extraPrayers
             linked.extraClockTimes = alarm.extraClockTimes
             linked.routineEnd = alarm.endDay
+            linked.categoryID = categoryID
             linked.kind = .main
             linked.repetition = repetition
             if case .once(let day) = repetition {

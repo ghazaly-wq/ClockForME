@@ -39,6 +39,8 @@ final class TaskRecord {
     /// For a small task made from one time of its big task's alarm: that time's `AlarmSlot.key`.
     /// Small tasks the owner typed have nil.
     var slotKey: String? = nil
+    /// The owner's category (`CategoryRecord.id`). Small tasks have none of their own; they go by their big task's.
+    var categoryID: UUID? = nil
 
     init(
         id: UUID = UUID(),
