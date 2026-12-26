@@ -86,10 +86,17 @@ enum PageActions {
         context: ModelContext,
         today: DayKey
     ) {
+        // A page that was deleted meanwhile must not get its alarm and task back.
+        guard exists(pageID: page.id, context: context) else { return }
         record.definition = page
         syncLinks(page, alarms: alarms, tasks: tasks, completions: completions, context: context, today: today)
         try? context.save()
         Task { @MainActor in await AlarmActions.requestAndReplan() }
+    }
+
+    static func exists(pageID id: UUID, context: ModelContext) -> Bool {
+        let descriptor = FetchDescriptor<PageRecord>(predicate: #Predicate { $0.id == id })
+        return ((try? context.fetchCount(descriptor)) ?? 0) > 0
     }
 
     static func syncLinks(
@@ -177,6 +184,48 @@ enum PageActions {
 
     // MARK: - Deleting
 
+    /// Deletes a page by id, reading everything fresh from the store.
+    static func delete(pageID: UUID, everything: Bool, context: ModelContext, today: DayKey) {
+        let records = (try? context.fetch(FetchDescriptor<PageRecord>())) ?? []
+        guard let target = records.first(where: { $0.id == pageID }) else { return }
+        delete(
+            target, everything: everything,
+            alarms: (try? context.fetch(FetchDescriptor<AlarmRecord>())) ?? [],
+            tasks: (try? context.fetch(FetchDescriptor<TaskRecord>())) ?? [],
+            completions: (try? context.fetch(FetchDescriptor<CompletionRecord>())) ?? [],
+            sessions: (try? context.fetch(FetchDescriptor<PageSessionRecord>())) ?? [],
+            context: context, today: today
+        )
+    }
+
+    /// Removes alarms and tasks left behind by pages that no longer exist (an earlier version could bring them
+    /// back after a delete). Deleting only the page clears both links, so a link to a missing page is always a leftover.
+    static func repairOrphans(context: ModelContext, today: DayKey) {
+        guard let pages = try? context.fetch(FetchDescriptor<PageRecord>()),
+              let alarms = try? context.fetch(FetchDescriptor<AlarmRecord>()),
+              let tasks = try? context.fetch(FetchDescriptor<TaskRecord>()) else { return }
+        let missing = LinkRepair.missingPages(
+            linked: alarms.compactMap(\.linkedPageID) + tasks.compactMap(\.pageID),
+            existing: pages.filter { !$0.isTemplate }.map(\.id)
+        )
+        guard !missing.isEmpty else { return }
+        let completions = (try? context.fetch(FetchDescriptor<CompletionRecord>())) ?? []
+        for alarm in alarms {
+            guard let pageID = alarm.linkedPageID, missing.contains(pageID) else { continue }
+            AlarmScheduler.cancelAll(forRule: alarm.id)
+            context.delete(alarm)
+        }
+        for task in tasks {
+            guard let pageID = task.pageID, missing.contains(pageID) else { continue }
+            task.pageID = nil
+            if task.endDay == nil {
+                _ = TaskActions.delete(task, completions: completions, context: context, today: today)
+            }
+        }
+        try? context.save()
+        Task { @MainActor in await AlarmActions.replan(container: AppEnvironment.shared.container) }
+    }
+
     /// `everything`: also removes the page's alarm and stops its task. Otherwise they stay as ordinary
     /// alarm/task. The page's history (sessions) and photos are removed either way.
     static func delete(
@@ -203,10 +252,11 @@ enum PageActions {
             }
         }
         for task in tasks where task.pageID == id {
+            // Unlink first: the delete below may remove the record completely.
+            task.pageID = nil
             if everything && task.endDay == nil {
                 _ = TaskActions.delete(task, completions: completions, context: context, today: today)
             }
-            task.pageID = nil
         }
         context.delete(record)
         try? context.save()

@@ -26,6 +26,40 @@ extension SettingsKey {
     static let signatureReminderEnabled = "signatureReminderEnabled"
 }
 
+/// One task as plain data and back, with every field. Used by backups and by undoing a delete, so neither can
+/// forget a field the other keeps.
+extension BackupTask {
+    init(record t: TaskRecord) {
+        self.init(
+            id: t.id, title: t.title, kindRaw: t.kindRaw, repetitionData: t.repetitionData, startDayISO: t.startDayISO,
+            endDayISO: t.endDayISO, notes: t.notes, createdAt: t.createdAt, sortOrder: t.sortOrder, alarmID: t.alarmID,
+            timeData: t.timeData, pageID: t.pageID, routineEndISO: t.routineEndISO, extraPrayersData: t.extraPrayersData,
+            blocksApps: t.blocksApps ? true : nil, parentID: t.parentID,
+            extraClockTimesData: t.extraClockTimesData, slotKey: t.slotKey
+        )
+    }
+
+    func makeRecord() -> TaskRecord {
+        let record = TaskRecord(
+            id: id, title: title, kind: TaskKind(rawValue: kindRaw) ?? .main, repetition: nil,
+            startDay: DayKey(isoString: startDayISO) ?? DayKey(year: 1970, month: 1, day: 1),
+            notes: notes, createdAt: createdAt, sortOrder: sortOrder
+        )
+        record.repetitionData = repetitionData
+        record.endDayISO = endDayISO
+        record.alarmID = alarmID
+        record.timeData = timeData
+        record.pageID = pageID
+        record.routineEndISO = routineEndISO
+        record.extraPrayersData = extraPrayersData
+        record.blocksApps = blocksApps ?? false
+        record.parentID = parentID
+        record.extraClockTimesData = extraClockTimesData
+        record.slotKey = slotKey
+        return record
+    }
+}
+
 /// Turns SwiftData records into a `BackupDocument` and back. All the rules (versioning, validation,
 /// pruning) live in HabitCore; this file only moves data between the database and that value type.
 @MainActor
@@ -49,15 +83,7 @@ enum BackupService {
     // MARK: - Build a document
 
     static func makeDocument(context: ModelContext) throws -> BackupDocument {
-        let tasks = try context.fetch(FetchDescriptor<TaskRecord>()).map { (t: TaskRecord) -> BackupTask in
-            BackupTask(
-                id: t.id, title: t.title, kindRaw: t.kindRaw, repetitionData: t.repetitionData, startDayISO: t.startDayISO,
-                endDayISO: t.endDayISO, notes: t.notes, createdAt: t.createdAt, sortOrder: t.sortOrder, alarmID: t.alarmID,
-                timeData: t.timeData, pageID: t.pageID, routineEndISO: t.routineEndISO, extraPrayersData: t.extraPrayersData,
-                blocksApps: t.blocksApps ? true : nil, parentID: t.parentID,
-                extraClockTimesData: t.extraClockTimesData, slotKey: t.slotKey
-            )
-        }
+        let tasks = try context.fetch(FetchDescriptor<TaskRecord>()).map { BackupTask(record: $0) }
         let completions = try context.fetch(FetchDescriptor<CompletionRecord>()).map { (c: CompletionRecord) -> BackupCompletion in
             BackupCompletion(id: c.id, taskID: c.taskID, dayISO: c.dayISO, completedAt: c.completedAt)
         }
@@ -109,25 +135,7 @@ enum BackupService {
         try BackupCoding.validate(document)
         try deleteEverything(context: context)
 
-        for t in document.tasks {
-            let record = TaskRecord(
-                id: t.id, title: t.title, kind: TaskKind(rawValue: t.kindRaw) ?? .main, repetition: nil,
-                startDay: DayKey(isoString: t.startDayISO) ?? DayKey(year: 1970, month: 1, day: 1),
-                notes: t.notes, createdAt: t.createdAt, sortOrder: t.sortOrder
-            )
-            record.repetitionData = t.repetitionData
-            record.endDayISO = t.endDayISO
-            record.alarmID = t.alarmID
-            record.timeData = t.timeData
-            record.pageID = t.pageID
-            record.routineEndISO = t.routineEndISO
-            record.extraPrayersData = t.extraPrayersData
-            record.blocksApps = t.blocksApps ?? false
-            record.parentID = t.parentID
-            record.extraClockTimesData = t.extraClockTimesData
-            record.slotKey = t.slotKey
-            context.insert(record)
-        }
+        for t in document.tasks { context.insert(t.makeRecord()) }
         for c in document.completions {
             let record = CompletionRecord(
                 id: c.id, taskID: c.taskID, day: DayKey(isoString: c.dayISO) ?? DayKey(year: 1970, month: 1, day: 1),

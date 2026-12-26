@@ -8,6 +8,8 @@ struct PageDetailView: View {
     let onBack: () -> Void
     /// Called with the id of a page that was just created (duplicate) so the list can open it.
     let onOpen: (UUID) -> Void
+    /// Deletes this page (`true`: with its alarm and task). The list does it, because it outlives this view.
+    let onDelete: (_ everything: Bool) -> Void
 
     @Environment(\.modelContext) private var context
     @AppStorage(SettingsKey.dayStartHour) private var dayStartHour = 0
@@ -22,6 +24,8 @@ struct PageDetailView: View {
     @State private var mode: Mode = .use
     @State private var selectedTabID: UUID?
     @State private var showSettings = false
+    /// Set when "delete" was chosen in the settings sheet: the page is deleted once the sheet has closed.
+    @State private var pendingDelete: Bool?
 
     private var pageBinding: Binding<PageDefinition> {
         Binding(get: { record.definition }, set: { record.definition = $0 })
@@ -67,7 +71,7 @@ struct PageDetailView: View {
             .fadeAnimation(value: mode)
             .fadeAnimation(value: activeTabID)
         }
-        .sheet(isPresented: $showSettings, onDismiss: saveLinks) {
+        .sheet(isPresented: $showSettings, onDismiss: settingsClosed) {
             PageSettingsView(
                 page: pageBinding,
                 onDuplicate: duplicate,
@@ -96,6 +100,15 @@ struct PageDetailView: View {
 
     // MARK: - Actions
 
+    /// Saving after a delete used to bring the page's alarm and task back, so it is one or the other.
+    private func settingsClosed() {
+        if let everything = pendingDelete {
+            onDelete(everything)
+        } else {
+            saveLinks()
+        }
+    }
+
     /// After the settings sheet: keep the page's alarm and main task in step with its schedule.
     private func saveLinks() {
         PageActions.save(
@@ -112,23 +125,7 @@ struct PageDetailView: View {
     }
 
     private func delete(everything: Bool) {
-        let id = record.id
-        let day = today
+        pendingDelete = everything
         showSettings = false
-        onBack()
-        // Let the list replace this view before the record disappears.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-            let alarms = (try? context.fetch(FetchDescriptor<AlarmRecord>())) ?? []
-            let tasks = (try? context.fetch(FetchDescriptor<TaskRecord>())) ?? []
-            let completions = (try? context.fetch(FetchDescriptor<CompletionRecord>())) ?? []
-            let sessions = (try? context.fetch(FetchDescriptor<PageSessionRecord>())) ?? []
-            let records = (try? context.fetch(FetchDescriptor<PageRecord>())) ?? []
-            guard let target = records.first(where: { $0.id == id }) else { return }
-            PageActions.delete(
-                target, everything: everything,
-                alarms: alarms, tasks: tasks, completions: completions, sessions: sessions,
-                context: context, today: day
-            )
-        }
     }
 }

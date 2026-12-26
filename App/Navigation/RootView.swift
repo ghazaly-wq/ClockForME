@@ -90,6 +90,12 @@ struct RootView: View {
         )
     }
 
+    private func repairOrphans() {
+        PageActions.repairOrphans(
+            context: context, today: DayKey(date: Date(), calendar: Calendar.app, dayStartHour: dayStartHour)
+        )
+    }
+
     // MARK: - App block
 
     /// Tasks blocking the owner's apps right now (empty while the master switch is off, the app is in the
@@ -286,6 +292,7 @@ struct RootView: View {
         }
         // Weekly automatic backup and the "renew from AltStore" reminder.
         .task {
+            repairOrphans()
             BackupService.runAutoBackupIfDue(context: context)
             await SignatureInfo.rescheduleReminder()
         }
@@ -317,6 +324,7 @@ struct RootView: View {
             if phase == .active {
                 refreshTick += 1
                 presentPendingChallenge()
+                repairOrphans()
                 BackupService.runAutoBackupIfDue(context: context)
                 Task { await SignatureInfo.rescheduleReminder() }
             } else if phase == .background {

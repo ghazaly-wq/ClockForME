@@ -12,26 +12,12 @@ struct CompletionOutcome {
     var newAchievements: [AchievementDef] = []
 }
 
-/// Everything needed to bring a hard-deleted task back.
-struct DeletedTaskSnapshot {
-    let id: UUID
-    let title: String
-    let kindRaw: String
-    let repetitionData: Data?
-    let startDayISO: String
-    let endDayISO: String?
-    let notes: String
-    let createdAt: Date
-    let sortOrder: Int
-    var parentID: UUID? = nil
-}
-
 /// How to reverse a delete.
 enum DeleteUndo {
     /// The task had history, so it was only stopped from today on.
     case restoreEndDay(TaskRecord, previous: String?)
     /// The task had no history and was removed completely.
-    case recreate(DeletedTaskSnapshot)
+    case recreate(BackupTask)
     /// A big task together with its small tasks.
     indirect case compound(DeleteUndo, parts: [DeleteUndo])
 }
@@ -142,11 +128,7 @@ enum TaskActions {
             task.endDay = today
             return undo
         }
-        let undo = DeleteUndo.recreate(DeletedTaskSnapshot(
-            id: task.id, title: task.title, kindRaw: task.kindRaw, repetitionData: task.repetitionData,
-            startDayISO: task.startDayISO, endDayISO: task.endDayISO, notes: task.notes,
-            createdAt: task.createdAt, sortOrder: task.sortOrder, parentID: task.parentID
-        ))
+        let undo = DeleteUndo.recreate(BackupTask(record: task))
         context.delete(task)
         return undo
     }
@@ -161,16 +143,7 @@ enum TaskActions {
         case .restoreEndDay(let task, let previous):
             task.endDayISO = previous
         case .recreate(let snapshot):
-            let task = TaskRecord(
-                id: snapshot.id, title: snapshot.title, kind: .main, repetition: nil,
-                startDay: DayKey(isoString: snapshot.startDayISO) ?? DayKey(year: 1970, month: 1, day: 1),
-                notes: snapshot.notes, createdAt: snapshot.createdAt, sortOrder: snapshot.sortOrder
-            )
-            task.kindRaw = snapshot.kindRaw
-            task.repetitionData = snapshot.repetitionData
-            task.endDayISO = snapshot.endDayISO
-            task.parentID = snapshot.parentID
-            context.insert(task)
+            context.insert(snapshot.makeRecord())
         case .compound(let parent, let parts):
             restore(parent, context: context)
             for part in parts { restore(part, context: context) }
