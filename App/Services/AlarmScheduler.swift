@@ -122,7 +122,7 @@ enum AlarmScheduler {
 
     /// Makes AlarmKit's scheduled alarms match the plan: cancels stale ones, adds missing ones.
     /// Alarms that are ringing, snoozed or paused are never touched.
-    static func replan(alarms: [AlarmRule], location: PrayerLocation?, completed: Set<String> = [], now: Date = Date()) async {
+    static func replan(alarms: [AlarmRule], location: PrayerLocation?, completed: Set<String> = [], quiet: QuietSchedule? = nil, now: Date = Date()) async {
         let manager = AlarmManager.shared
         guard manager.authorizationState == .authorized else { return }
 
@@ -132,7 +132,9 @@ enum AlarmScheduler {
             limit: defaultLimit,
             provider: location?.provider,
             calendar: Calendar.app,
-            skipping: completed
+            skipping: completed,
+            delivering: .alarm,
+            quiet: quiet
         )
         let rules = Dictionary(alarms.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
@@ -164,6 +166,7 @@ enum AlarmScheduler {
         for entry in ledger.entries where !ledger.isCompleted(entry.key) {
             guard let rule = rules[entry.alarmID], rule.hasChallenge else { continue }
             for followUp in ChallengeChain.followUps(after: entry.fireDate) where followUp.date > now.addingTimeInterval(5) {
+                if quiet?.isQuiet(at: followUp.date, provider: location?.provider, calendar: Calendar.app) == true { continue }
                 let identifier = ChallengeChain.identifier(occurrence: entry.key, index: followUp.index)
                 wanted[stableID(identifier, fingerprint(of: rule))] = Wanted(
                     fireDate: followUp.date, rule: rule, occurrence: entry.key, isChain: true

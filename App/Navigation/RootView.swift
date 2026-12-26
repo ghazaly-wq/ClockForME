@@ -20,6 +20,7 @@ struct RootView: View {
     @AppStorage(SettingsKey.prayerLatitude) private var latitude = 0.0
     @AppStorage(SettingsKey.prayerLongitude) private var longitude = 0.0
     @AppStorage(SettingsKey.alarmSound) private var alarmSound = ""
+    @AppStorage(SettingsKey.quietSchedule) private var quietText = ""
     @AppStorage(SettingsKey.taskFollowsNextRing) private var followsNextRing = true
     @AppStorage(SettingsKey.appBlockEnabled) private var appBlockEnabled = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -40,7 +41,7 @@ struct RootView: View {
             .adding(days: -2, calendar: Calendar.app)?.isoString ?? ""
         let donePart = completions.filter { $0.dayISO >= cutoff }
             .map { "\($0.taskID.uuidString)\($0.dayISO)" }.sorted().joined(separator: ",")
-        return "\(alarmPart)#\(hasLocation)#\(latitude)#\(longitude)#\(alarmSound)#\(refreshTick)#\(donePart)"
+        return "\(alarmPart)#\(hasLocation)#\(latitude)#\(longitude)#\(alarmSound)#\(quietText)#\(refreshTick)#\(donePart)"
     }
 
     /// Anything that changes what the widgets and the Live Activity show.

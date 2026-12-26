@@ -92,6 +92,9 @@ public enum NotificationPlanner {
     ///
     /// `skipping` holds `doneKey`s of alarm/day pairs whose linked task is already done, so that day's rings are
     /// left out (a task you finished early shouldn't ring later).
+    ///
+    /// `delivering` keeps only the rings that arrive that way; `quiet` turns the ringing ones inside it into
+    /// notifications. Decided for each ring, and before the limit, so the kept ones aren't crowded out.
     public static func plan(
         alarms: [AlarmRule],
         from now: Date,
@@ -99,7 +102,9 @@ public enum NotificationPlanner {
         limit: Int = defaultLimit,
         provider: PrayerTimeProviding?,
         calendar: Calendar,
-        skipping: Set<String> = []
+        skipping: Set<String> = [],
+        delivering: AlarmDelivery? = nil,
+        quiet: QuietSchedule? = nil
     ) -> [PlannedNotification] {
         let enabled = alarms.filter(\.isEnabled)
         guard !enabled.isEmpty, days > 0, limit > 0 else { return [] }
@@ -113,6 +118,10 @@ public enum NotificationPlanner {
                 if !skipping.isEmpty, skipping.contains(doneKey(alarmID: alarm.id, day: day)) { continue }
                 for (slot, fire) in slotFires(of: alarm, on: day, provider: provider, calendar: calendar) where fire > now {
                     if !skipping.isEmpty, skipping.contains(doneKey(alarmID: alarm.id, day: day, slot: slot)) { continue }
+                    if let delivering {
+                        let actual = quiet?.delivery(of: alarm, at: fire, provider: provider, calendar: calendar) ?? alarm.delivery
+                        guard actual == delivering else { continue }
+                    }
                     result.append(PlannedNotification(
                         identifier: "alarm.\(alarm.id.uuidString).\(stamp(fire, calendar: calendar))",
                         alarmID: alarm.id,

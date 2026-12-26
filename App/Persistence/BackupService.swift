@@ -75,7 +75,7 @@ enum BackupService {
         SettingsKey.liveActivityEnabled, SettingsKey.liveActivityAutoStart,
         SettingsKey.morningEnabled, SettingsKey.morningHour, SettingsKey.morningMinute,
         SettingsKey.taskShowAllTimes, SettingsKey.taskFollowsNextRing, SettingsKey.appBlockEnabled,
-        SettingsKey.soundEffectsEnabled
+        SettingsKey.soundEffectsEnabled, SettingsKey.quietSchedule
     ]
 
     private static let backupsFolderName = "Backups"

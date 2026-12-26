@@ -18,6 +18,8 @@ struct AlarmsView: View {
     @Query private var completions: [CompletionRecord]
     @AppStorage(SettingsKey.dayStartHour) private var dayStartHour = 0
 
+    @AppStorage(SettingsKey.quietSchedule) private var quietText = ""
+
     @State private var now = Date()
     @State private var editor: AlarmEditorTarget?
     @State private var authStatus: AlarmManager.AuthorizationState?
@@ -39,10 +41,22 @@ struct AlarmsView: View {
             .filter { $0.alarm.isEnabled && $0.todayFire != nil }
             .sorted { ($0.todayFire ?? .distantFuture) < ($1.todayFire ?? .distantFuture) }
         let allEntries = entries.sorted { sortKey($0.shownAt, calendar) < sortKey($1.shownAt, calendar) }
+        let quiet = QuietSchedule(storedText: quietText)
         let needsLocation = !hasLocation && alarms.contains { $0.isEnabled && $0.time.isPrayerBased }
 
         CurvedPage(title: "التنبيهات", scrollable: false, onAdd: { editor = .new }) {
             List {
+                if quiet.isQuiet(at: now, provider: provider, calendar: calendar) {
+                    Section { QuietChip(now: now) }
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
+                }
+                if notificationStatus == .denied, quiet.isInUse {
+                    banner(
+                        text: "إذن الإشعارات متوقف، فعدم الإزعاج ما يشتغل والمنبهات ترن عادي.",
+                        button: "فتح إعدادات الجهاز"
+                    ) { SystemSettings.open() }
+                }
                 if authStatus == .denied && alarms.contains(where: { $0.isEnabled && $0.delivery == .alarm }) {
                     banner(
                         text: "إذن المنبهات متوقف، فما راح ترن تنبيهاتك.",

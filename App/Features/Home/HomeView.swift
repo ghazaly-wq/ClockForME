@@ -51,6 +51,7 @@ struct HomeView: View {
             subtitle: headerSubtitle(provider: provider, calendar: calendar)
         ) {
             VStack(spacing: 16) {
+                QuietChip(now: now)
                 CalendarStrip(tasks: tasks, completions: completions, today: snapshot.today)
 
                 TodayCard(
