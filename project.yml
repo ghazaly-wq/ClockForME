@@ -81,3 +81,14 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.ghazaly.habits.widgets
         TARGETED_DEVICE_FAMILY: "1"
         SKIP_INSTALL: YES
+
+  UITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies: [{target: Habits}]
+    settings: {base: {GENERATE_INFOPLIST_FILE: YES, TEST_TARGET_NAME: Habits, PRODUCT_BUNDLE_IDENTIFIER: com.ghazaly.habits.uitests}}
+schemes:
+  UI:
+    build: {targets: {Habits: all, UITests: [test]}}
+    test: {targets: [UITests]}
