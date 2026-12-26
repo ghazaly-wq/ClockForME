@@ -31,6 +31,8 @@ enum SettingsKey {
     static let appBlockEnabled = "appBlockEnabled"
     /// Celebration sounds (task done, achievement, day complete, shop purchase). Default on.
     static let soundEffectsEnabled = "soundEffectsEnabled"
+    /// `QuietSchedule` as JSON text ("do not disturb").
+    static let quietSchedule = "quietSchedule"
 }
 
 extension AppearanceMode {

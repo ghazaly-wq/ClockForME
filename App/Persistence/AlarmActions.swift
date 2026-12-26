@@ -375,8 +375,11 @@ enum AlarmActions {
         let completions = (try? context.fetch(FetchDescriptor<CompletionRecord>())) ?? []
         let completed = completedOccurrences(alarms: records, tasks: tasks, completions: completions)
         let location = PrayerLocation.load()
+        // Do not disturb turns rings into notifications. If those aren't allowed, it is ignored: better a ring
+        // than nothing at all.
+        let quiet = await AlarmNotifier.isAllowed() ? QuietSettings.load() : nil
         // Ringing alarms go through AlarmKit; "notification only" ones are plain local notifications.
-        await AlarmScheduler.replan(alarms: alarms.filter { $0.delivery == .alarm }, location: location, completed: completed)
-        await AlarmNotifier.replan(alarms: alarms.filter { $0.delivery == .notification }, location: location, completed: completed)
+        await AlarmScheduler.replan(alarms: alarms.filter { $0.delivery == .alarm }, location: location, completed: completed, quiet: quiet)
+        await AlarmNotifier.replan(alarms: alarms, location: location, completed: completed, quiet: quiet)
     }
 }

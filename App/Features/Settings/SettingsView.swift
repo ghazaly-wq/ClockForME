@@ -55,6 +55,8 @@ struct SettingsView: View {
                     Text(digits.format(String(localized: "الساعة اللي يبدأ فيها يومك الجديد. مثلاً لو اخترت 03:00، المهمات اللي تنجزها بعد منتصف الليل تحسب لليوم السابق.")))
                 }
 
+                QuietSettingsSection()
+
                 Section("المنبه") {
                     NavigationLink("صوت المنبه") { AlarmSoundView() }
                     NavigationLink("تشخيص المنبهات") { AlarmDiagnosticsView() }

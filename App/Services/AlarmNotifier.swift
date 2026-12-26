@@ -14,6 +14,8 @@ enum AlarmNotifier {
         await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
     }
 
+    static func isAllowed() async -> Bool { isAllowed(await authorizationStatus()) }
+
     private static func isAllowed(_ status: UNAuthorizationStatus) -> Bool {
         status == .authorized || status == .provisional || status == .ephemeral
     }
@@ -30,7 +32,8 @@ enum AlarmNotifier {
     }
 
     /// Makes the pending notifications match the plan: removes stale ones, (re)adds the wanted ones.
-    static func replan(alarms: [AlarmRule], location: PrayerLocation?, completed: Set<String> = [], now: Date = Date()) async {
+    /// Takes every alarm: a ringing one arrives here for the rings that fall in `quiet`.
+    static func replan(alarms: [AlarmRule], location: PrayerLocation?, completed: Set<String> = [], quiet: QuietSchedule? = nil, now: Date = Date()) async {
         let center = UNUserNotificationCenter.current()
         let ours = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(prefix) }
 
@@ -46,7 +49,9 @@ enum AlarmNotifier {
             limit: defaultLimit,
             provider: location?.provider,
             calendar: Calendar.app,
-            skipping: completed
+            skipping: completed,
+            delivering: .notification,
+            quiet: quiet
         )
         let rules = Dictionary(alarms.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
