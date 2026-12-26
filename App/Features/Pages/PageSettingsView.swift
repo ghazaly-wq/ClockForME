@@ -11,6 +11,7 @@ struct PageSettingsView: View {
     let onDelete: (_ everything: Bool) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    var gate = Gate()
     @State private var showDeleteDialog = false
     @State private var templateSaved = false
 
@@ -90,8 +91,10 @@ struct PageSettingsView: View {
                     )
                     Section {
                         Toggle("مهمة رئيسية", isOn: $page.isMainTask)
-                        if page.tabs.count > 1 {
+                        if page.tabs.count > 1, page.rotatesTabs || gate.isOpen(.tabRotation) {
                             Toggle("تدوير التبويبات مع كل جلسة", isOn: $page.rotatesTabs)
+                        } else if page.tabs.count > 1 {
+                            LockedRow(feature: .tabRotation)
                         }
                     } footer: {
                         Text(page.isMainTask
@@ -102,7 +105,7 @@ struct PageSettingsView: View {
                 }
 
                 if page.schedule != nil, page.isMainTask {
-                    CategorySection(categoryID: $page.categoryID)
+                    GatedSection(feature: .categories, inUse: page.categoryID != nil) { CategorySection(categoryID: $page.categoryID) }
                 }
 
                 Section {
@@ -121,6 +124,7 @@ struct PageSettingsView: View {
                             .frame(minHeight: 44)
                     }
                     .disabled(templateSaved)
+                    .gated(.savedTemplates)
                     Button(role: .destructive) { showDeleteDialog = true } label: {
                         Label("حذف الصفحة", systemImage: "trash").frame(minHeight: 44)
                     }

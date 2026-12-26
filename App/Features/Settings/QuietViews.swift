@@ -19,6 +19,10 @@ struct QuietSettingsSection: View {
     private var schedule: QuietSchedule { QuietSchedule(storedText: text) }
 
     var body: some View {
+        GatedSection(feature: .quietHours, inUse: schedule.isInUse) { section }
+    }
+
+    private var section: some View {
         Section {
             Toggle("عدم الإزعاج", isOn: Binding(get: { schedule.manualOn }, set: { setManual($0) }))
             NavigationLink { QuietWindowsView() } label: {

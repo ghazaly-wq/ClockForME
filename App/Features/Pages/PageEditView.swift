@@ -218,6 +218,7 @@ struct PageEditView: View {
 /// "إضافة قطعة": block types grouped by category.
 struct AddBlockSheet: View {
     let onPick: (BlockKind) -> Void
+    var gate = Gate()
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -226,6 +227,7 @@ struct AddBlockSheet: View {
                 ForEach(Array(BlockKind.categories.enumerated()), id: \.offset) { _, category in
                     Section(category.name) {
                         ForEach(category.kinds, id: \.self) { kind in
+                            if kind == .ai, !gate.isOpen(.ai) { LockedRow(feature: .ai) } else {
                             Button {
                                 dismiss()
                                 onPick(kind)
@@ -233,6 +235,7 @@ struct AddBlockSheet: View {
                                 Label(kind.arabicName, systemImage: kind.symbol)
                                     .foregroundStyle(Theme.textPrimary)
                                     .frame(minHeight: 44, alignment: .leading)
+                            }
                             }
                         }
                     }

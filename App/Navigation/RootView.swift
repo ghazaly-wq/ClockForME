@@ -23,6 +23,8 @@ struct RootView: View {
     @AppStorage(SettingsKey.quietSchedule) private var quietText = ""
     @AppStorage(SettingsKey.taskFollowsNextRing) private var followsNextRing = true
     @AppStorage(SettingsKey.appBlockEnabled) private var appBlockEnabled = true
+    @Query(filter: #Predicate<PageRecord> { !$0.isTemplate }) private var pages: [PageRecord]
+    var gate = Gate()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pageWidth: CGFloat = 393
     @State private var dragX: CGFloat = 0
@@ -209,6 +211,20 @@ struct RootView: View {
         }
     }
 
+    /// "صفحاتي" stays reachable when it already has pages.
+    private var lockedTabs: Set<AppTab> {
+        !gate.isOpen(.pages) && pages.isEmpty ? [.pages] : []
+    }
+
+    private var tabSelection: Binding<AppTab> {
+        Binding(
+            get: { router.selectedTab },
+            set: { tab in
+                if lockedTabs.contains(tab) { router.showLocked(.pages) } else { router.selectedTab = tab }
+            }
+        )
+    }
+
     private var headerMorphKey: String {
         router.selectedTab.rawValue + "|" + (headerConfigs[router.selectedTab]?.titleKey ?? "")
             + "|" + (headerConfigs[router.selectedTab]?.subtitle ?? "")
@@ -274,7 +290,14 @@ struct RootView: View {
                 .appRoot()
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            CurvedTabBar(selection: $router.selectedTab)
+            CurvedTabBar(selection: tabSelection, locked: lockedTabs)
+        }
+        .sheet(isPresented: $router.showGradual) {
+            NavigationStack {
+                GradualView()
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("تم") { router.showGradual = false } } }
+            }
+            .appRoot()
         }
         .sheet(isPresented: $router.showSettings) {
             SettingsView()
@@ -287,7 +310,11 @@ struct RootView: View {
         // Widgets and the Live Activity follow the data (and the shop style / settings).
         .task(id: widgetKey) {
             let now = Date()
-            await LiveActivityController.shared.sync(makeWidgetOutput(now: now), now: now)
+            let output = makeWidgetOutput(now: now)
+            if GradualStore.reach(level: output.snapshot.level).finished {
+                router.showToast(String(localized: "انفتح لك كل شي، وانتهى وضع التدريج!"), symbol: "party.popper.fill")
+            }
+            await LiveActivityController.shared.sync(output, now: now)
         }
         .task {
             await LiveActivityController.shared.updateMorningReminder()
@@ -364,7 +391,7 @@ struct RootView: View {
                                                 let dx = value.translation.width
                         guard abs(dx) > abs(value.translation.height) else { return }
                         // Finger moving left shows the tab to the right of this one, and vice versa.
-                        let hasNext = router.selectedTab.neighbor(dx < 0 ? -1 : 1) != nil
+                        let hasNext = router.selectedTab.neighbor(dx < 0 ? -1 : 1).map { !lockedTabs.contains($0) } ?? false
                         dragX = hasNext ? dx : dx * 0.25   // rubber band at the ends
                     }
                     .onEnded { value in
@@ -376,7 +403,7 @@ struct RootView: View {
                             && (abs(dx) > pageWidth * 0.3 || abs(predicted) > pageWidth * 0.55)
                         withAnimation(reduceMotion ? .easeInOut(duration: 0.15) : .smooth(duration: 0.38)) {
                             dragX = 0
-                            if commit, let next { router.selectedTab = next }
+                            if commit, let next { tabSelection.wrappedValue = next }
                         }
                     }
             )

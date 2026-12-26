@@ -16,6 +16,11 @@ struct PagesView: View {
     @State private var lastOpenID: UUID?
     @State private var width: CGFloat = 393
     @State private var showNew = false
+    var gate = Gate()
+
+    private func addPage() {
+        if gate.isOpen(.pages) { showNew = true } else { router.showLocked(.pages) }
+    }
 
     private var pages: [PageRecord] { allRecords.filter { !$0.isTemplate } }
     private var isOpen: Bool { openID != nil }
@@ -101,7 +106,7 @@ struct PagesView: View {
     // MARK: - List
 
     private var list: some View {
-        CurvedPage(title: "صفحاتي", onAdd: { showNew = true }) {
+        CurvedPage(title: "صفحاتي", onAdd: addPage) {
             if pages.isEmpty {
                 emptyState
             } else {
@@ -194,13 +199,14 @@ struct PagesView: View {
                 .font(.body)
                 .foregroundStyle(Theme.textSecondary)
                 .multilineTextAlignment(.center)
-            Button { showNew = true } label: {
+            Button { addPage() } label: {
                 Label("إضافة صفحة", systemImage: "plus")
                     .font(.headline)
                     .frame(minHeight: 44)
                     .padding(.horizontal, 12)
             }
             .buttonStyle(.bouncePillProminent)
+            .gated(.pages)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 50)
@@ -210,6 +216,7 @@ struct PagesView: View {
 /// New page: blank, a built-in template, or one of his saved templates.
 struct NewPageSheet: View {
     let onCreate: (UUID) -> Void
+    var gate = Gate()
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
@@ -229,6 +236,7 @@ struct NewPageSheet: View {
     var body: some View {
         NavigationStack {
             List {
+                GatedSection(feature: .ai) {
                 Section {
                     NavigationLink {
                         AIPageBuilderView { definition in create(definition) }
@@ -238,12 +246,15 @@ struct NewPageSheet: View {
                             .frame(minHeight: 44, alignment: .leading)
                     }
                 }
+                }
+                GatedSection(feature: .pageEditing) {
                 Section {
                     Button { create(PageTemplates.blank()) } label: {
                         Label("صفحة فارغة", systemImage: "square.dashed")
                             .foregroundStyle(Theme.textPrimary)
                             .frame(minHeight: 44, alignment: .leading)
                     }
+                }
                 }
                 Section("قوالب جاهزة") {
                     ForEach(PageTemplates.all) { info in

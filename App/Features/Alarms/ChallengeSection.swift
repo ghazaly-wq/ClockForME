@@ -42,8 +42,8 @@ struct ChallengeSection: View {
 
     var body: some View {
         if delivery == .alarm {
-            challengeSection
-            destinationSection
+            GatedSection(feature: .challenges, inUse: challenge != nil) { challengeSection }
+            GatedSection(feature: .stopDestination, inUse: destination != nil) { destinationSection }
         }
     }
 

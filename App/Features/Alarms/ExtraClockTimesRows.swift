@@ -7,6 +7,7 @@ struct ExtraClockTimesRows: View {
     @Binding var times: [ClockTime]
     /// The alarm's main time, used to suggest the next one (an hour after the last time).
     let mainTime: ClockTime
+    var gate = Gate()
 
     var body: some View {
         ForEach(Array(times.indices), id: \.self) { index in
@@ -25,14 +26,18 @@ struct ExtraClockTimesRows: View {
                 .accessibilityLabel(Text("حذف الوقت"))
             }
         }
-        Button {
-            add()
-        } label: {
-            Label("أضف وقت", systemImage: "plus.circle.fill")
-                .frame(minHeight: 44, alignment: .leading)
+        if gate.isOpen(.severalTimes) {
+            Button {
+                add()
+            } label: {
+                Label("أضف وقت", systemImage: "plus.circle.fill")
+                    .frame(minHeight: 44, alignment: .leading)
+            }
+            .buttonStyle(.bounce)
+            .foregroundStyle(Theme.primaryStrong)
+        } else {
+            LockedRow(feature: .severalTimes)
         }
-        .buttonStyle(.bounce)
-        .foregroundStyle(Theme.primaryStrong)
     }
 
     // Bounds-checked so removing a row while SwiftUI still draws it can't crash.
@@ -72,6 +77,13 @@ struct PartsSwitchSection: View {
 
     var body: some View {
         if rule.slots.count > 1 {
+            GatedSection(feature: .partsPerTime, inUse: isOn) { section }
+                // Changing one clock time keeps what was chosen for it.
+                .onChange(of: rule.slots) { old, new in customs = SlotCustom.moved(customs, from: old, to: new) }
+        }
+    }
+
+    private var section: some View {
             Section {
                 Toggle("كل وقت مهمة صغيرة", isOn: $isOn.animation())
                 if isOn { SmallTaskRows(rule: rule, customs: $customs) }
@@ -80,8 +92,5 @@ struct PartsSwitchSection: View {
                      ? "كل صلاة (أو وقت) تصير مهمة صغيرة داخل المهمة. إذا خلّصت وحدة، ما يرن تنبيهها، والباقي يرن عادي. المهمة تخلص لما تخلص كلها. اضغط على أي وحدة عشان تخصصها."
                      : "مطفي: المهمة وحدة، وإذا خلّصتها ما يرن التنبيه في باقي الأوقات ذاك اليوم.")
             }
-            // Changing one clock time keeps what was chosen for it.
-            .onChange(of: rule.slots) { old, new in customs = SlotCustom.moved(customs, from: old, to: new) }
-        }
     }
 }

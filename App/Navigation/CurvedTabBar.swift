@@ -4,6 +4,8 @@ import SwiftUI
 /// Tabs navigate (never act), have Arabic labels, and give selection haptics.
 struct CurvedTabBar: View {
     @Binding var selection: AppTab
+    /// Tabs "gradual start" hasn't opened yet (shown dimmed; the binding refuses them).
+    var locked: Set<AppTab> = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var gooRunning = false
     @State private var gooToken = 0
@@ -91,12 +93,12 @@ struct CurvedTabBar: View {
             selection = tab
         } label: {
             VStack(spacing: 2) {
-                Image(systemName: isSelected ? tab.selectedSymbol : tab.symbol)
+                Image(systemName: locked.contains(tab) ? "lock.fill" : isSelected ? tab.selectedSymbol : tab.symbol)
                     .font(.title3)
                 Text(tab.title)
                     .font(.caption2.weight(.semibold))
             }
-            .foregroundStyle(Color.white.opacity(isSelected ? 1 : 0.8))
+            .foregroundStyle(Color.white.opacity(locked.contains(tab) ? 0.4 : isSelected ? 1 : 0.8))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
         }

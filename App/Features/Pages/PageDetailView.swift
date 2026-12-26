@@ -21,6 +21,8 @@ struct PageDetailView: View {
 
     private enum Mode { case use, edit }
 
+    @Environment(AppRouter.self) private var router
+    var gate = Gate()
     @State private var mode: Mode = .use
     @State private var selectedTabID: UUID?
     @State private var showSettings = false
@@ -48,6 +50,7 @@ struct PageDetailView: View {
             onBack: onBack,
             extraButtons: [
                 HeaderButton(symbol: mode == .use ? "pencil" : "checkmark", label: mode == .use ? "تعديل" : "تم") {
+                    if mode == .use, !gate.isOpen(.pageEditing) { return router.showLocked(.pageEditing) }
                     mode = mode == .use ? .edit : .use
                 },
                 HeaderButton(symbol: "slider.horizontal.3", label: "إعدادات الصفحة") { showSettings = true }
