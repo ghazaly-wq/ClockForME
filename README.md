@@ -350,7 +350,9 @@ a shake sensor fall back to math.
   - **Smart:** AI helper (`ai`), calculation (`calc`), food lookup (`nutrition`).
 - **AI page builder:** you describe a page, preview it, refine it and save it. The AI block can read the page's data.
 - **`PageSession`** stores values keyed by block id. It provides "last time" hints, untouched sessions
-  aren't saved, and **finishing a session** completes the page's linked main task for today.
+  aren't saved, and **finishing a session** completes the page's linked main task for today (with per-time small
+  tasks, only the one whose time came most recently, else the first one not done). Page schedules support several
+  times a day and the "each time is a small task" switch.
 - The page has two modes: **use** (`PageUseView`) and **edit** (`PageEditView`). Pure tree operations are
   in `PageTree.swift`.
 - **Templates:** workout (Full Body A/B/C rotation), reading, water, study, calories, and user-saved templates.
@@ -819,7 +821,8 @@ SwiftData ─► WidgetSnapshotBuilder ─► WidgetSnapshot.json (حاوية Ap
   - **ذكية:** مساعد ذكاء (`ai`)، حساب (`calc`)، بحث أكل (`nutrition`).
 - **باني الصفحات بالذكاء:** توصف الصفحة، تعاينها، تعدلها، وتحفظها. وقطعة الذكاء تقدر تقرأ بيانات الصفحة.
 - **`PageSession`** يحفظ القيم بمفتاح معرف القطعة. فيه تلميحات "آخر مرة"، والجلسة اللي ما انلمست ما تنحفظ،
-  و**إنهاء الجلسة** يكمل المهمة الرئيسية المرتبطة بالصفحة لليوم.
+  و**إنهاء الجلسة** يكمل المهمة الرئيسية المرتبطة بالصفحة لليوم (ولو فيها صغيرات حق أوقات، يصح بس على اللي جا وقتها
+  آخر شي، وإلا أول وحدة ما خلصت). وموعد الصفحة يدعم أكثر من وقت ومفتاح "كل وقت مهمة صغيرة".
 - للصفحة وضعين: **استخدام** (`PageUseView`) و**تعديل** (`PageEditView`). وعمليات الشجرة الصافية في
   `PageTree.swift`.
 - **القوالب:** تمارين (تدوير Full Body A/B/C)، وقراءة، وماء، ومذاكرة، وسعرات، وقوالب المستخدم.
