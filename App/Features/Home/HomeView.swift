@@ -157,6 +157,7 @@ struct HomeView: View {
             Button("تحديد الموقع") { router.showSettings = true }
                 .font(.subheadline.bold())
                 .foregroundStyle(Theme.primaryStrong)
+                .buttonStyle(.bounce)
                 .frame(minHeight: 44, alignment: .leading)
         }
     }
@@ -189,6 +190,7 @@ struct HomeView: View {
                 Button("عرض الكل") { router.selectedTab = .alarms }
                     .font(.subheadline.bold())
                     .foregroundStyle(Theme.primaryStrong)
+                    .buttonStyle(.bounce)
                     .frame(minHeight: 44)
             }
             if upcoming.isEmpty {
@@ -235,6 +237,7 @@ struct HomeView: View {
                 Button("كل المهمات") { router.selectedTab = .tasks }
                     .font(.subheadline.bold())
                     .foregroundStyle(Theme.primaryStrong)
+                    .buttonStyle(.bounce)
                     .frame(minHeight: 44)
             }
             if mainToday.isEmpty {
