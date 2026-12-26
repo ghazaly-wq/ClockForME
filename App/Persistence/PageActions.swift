@@ -260,26 +260,19 @@ enum PageActions {
         }
         context.delete(record)
         try? context.save()
+        SessionCounter.shared.refresh(context: context)
         Task { @MainActor in await AlarmActions.replan(container: AppEnvironment.shared.container) }
     }
 
     // MARK: - Sessions
 
-    static func finishedSessions(pageID: UUID, records: [PageSessionRecord]) -> [PageSession] {
-        records.filter { $0.pageID == pageID && $0.isFinished }.compactMap(\.session)
-    }
-
-    /// Today's latest session for a tab (so reopening the page continues where he left off).
-    static func latestSession(pageID: UUID, tabID: UUID, day: DayKey, records: [PageSessionRecord]) -> PageSession? {
-        records
-            .filter { $0.pageID == pageID && $0.tabID == tabID && $0.dayISO == day.isoString }
-            .sorted { $0.startedAt < $1.startedAt }
-            .last?.session
-    }
-
-    /// Saves a session, creating its record the first time. Untouched, unfinished sessions are not kept.
-    static func upsert(_ session: PageSession, records: [PageSessionRecord], context: ModelContext) {
-        if let existing = records.first(where: { $0.id == session.id }) {
+    /// Saves a session, creating its record the first time. Untouched, unfinished sessions are not kept, and
+    /// neither is a late save for a page that was deleted.
+    static func upsert(_ session: PageSession, context: ModelContext) {
+        guard exists(pageID: session.pageID, context: context) else { return }
+        let id = session.id
+        let descriptor = FetchDescriptor<PageSessionRecord>(predicate: #Predicate { $0.id == id })
+        if let existing = (try? context.fetch(descriptor))?.first {
             if session.hasNoData && !session.isFinished {
                 context.delete(existing)
             } else {
@@ -289,7 +282,10 @@ enum PageActions {
             context.insert(PageSessionRecord(session: session))
         }
         try? context.save()
-        if session.isFinished { NotificationCenter.default.post(name: .achievementsNeedSync, object: nil) }
+        if session.isFinished {
+            SessionCounter.shared.refresh(context: context)
+            NotificationCenter.default.post(name: .achievementsNeedSync, object: nil)
+        }
     }
 
     /// What "finish session" ticks today: the page's main task, or, when it has a small task per prayer/time,

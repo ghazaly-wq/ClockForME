@@ -82,6 +82,16 @@ public enum PageLogic {
         return nil
     }
 
+    /// `lastValue` of every block at once, keyed by block id string (one pass over the history).
+    public static func lastValues(in sessions: [PageSession], pageID: UUID, before session: PageSession) -> [String: BlockValue] {
+        var result: [String: BlockValue] = [:]
+        for s in finished(sessions, pageID: pageID)
+        where s.id != session.id && (s.day, s.startedAt) < (session.day, session.startedAt) {
+            for (key, value) in s.values where !value.isEmpty { result[key] = value }
+        }
+        return result
+    }
+
     /// One number per finished session for a block (skips sessions without it).
     public static func series(of blockID: UUID, metric: ChartMetric, in sessions: [PageSession], pageID: UUID) -> [SeriesPoint] {
         finished(sessions, pageID: pageID).compactMap { s in

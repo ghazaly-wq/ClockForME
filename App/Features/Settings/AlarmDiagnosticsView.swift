@@ -93,6 +93,22 @@ struct AlarmDiagnosticsView: View {
                 .disabled(busy)
                 .frame(minHeight: 44)
             }
+
+            Section {
+                let times = TypingPerformance.milliseconds
+                if times.isEmpty {
+                    Text("اكتب أرقام في أي صفحة خاصة وارجع هنا.")
+                        .foregroundStyle(Theme.textSecondary)
+                } else {
+                    LabeledContent("المتوسط", value: "\(Int((times.reduce(0, +) / Double(times.count)).rounded())) ms")
+                    LabeledContent("الأبطأ", value: "\(Int((times.max() ?? 0).rounded())) ms")
+                    LabeledContent("عدد القياسات", value: "\(times.count)")
+                }
+            } header: {
+                Text("سرعة كتابة الأرقام في الصفحات")
+            } footer: {
+                Text("كم انشغل التطبيق بعد كل رقم كتبته من آخر تشغيل. أقل من 100 ممتاز.")
+            }
         }
         .navigationTitle("تشخيص المنبهات")
         .navigationBarTitleDisplayMode(.inline)

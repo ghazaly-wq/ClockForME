@@ -189,6 +189,7 @@ enum BackupService {
         }
         try context.save()
 
+        SessionCounter.shared.refresh(context: context)
         writeImages(document.images)
         applySettings(document.settings)
     }
@@ -199,6 +200,7 @@ enum BackupService {
     static func resetAll(context: ModelContext) throws {
         try deleteEverything(context: context)
         try context.save()
+        SessionCounter.shared.refresh(context: context)
         clearImages()
         let defaults = UserDefaults.standard
         for key in settingKeys + [SettingsKey.alarmSound, SettingsKey.autoBackupEnabled, SettingsKey.lastBackupAt, SettingsKey.signatureReminderEnabled] {
