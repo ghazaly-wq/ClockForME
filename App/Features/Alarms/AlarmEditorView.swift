@@ -53,6 +53,8 @@ struct AlarmEditorView: View {
     @State private var extraClockTimes: [ClockTime] = []
     /// Main-task alarm with several times: each time is a small task.
     @State private var splitIntoParts = false
+    /// The owner's choices for each of those small tasks.
+    @State private var slotCustom: [String: SlotCustom] = [:]
 
     init(target: AlarmEditorTarget) {
         self.target = target
@@ -69,6 +71,7 @@ struct AlarmEditorView: View {
         _stopDestination = State(initialValue: alarm.stopDestination)
         _extraClockTimes = State(initialValue: alarm.extraClockTimes)
         _splitIntoParts = State(initialValue: alarm.splitIntoParts)
+        _slotCustom = State(initialValue: alarm.slotCustom)
         switch alarm.time {
         case let .clock(hour, minute):
             _timeKind = State(initialValue: .clock)
@@ -205,7 +208,7 @@ struct AlarmEditorView: View {
 
                 if isMainTask {
                     CategorySection(categoryID: $categoryID)
-                    PartsSwitchSection(isOn: $splitIntoParts, slotCount: previewRule.slots.count)
+                    PartsSwitchSection(isOn: $splitIntoParts, rule: previewRule, customs: $slotCustom)
                 }
             }
             .onAppear {
@@ -352,6 +355,7 @@ struct AlarmEditorView: View {
             extraClockTimes: timeKind == .clock ? extraClockTimes : [],
             splitIntoParts: isMainTask && splitIntoParts
         )
+        rule.slotCustom = SlotCustom.kept(slotCustom, for: rule.slots)
 
         let record: AlarmRecord
         switch target {

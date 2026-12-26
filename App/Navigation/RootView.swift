@@ -60,6 +60,7 @@ struct RootView: View {
             hasher.combine(task.parentID)
             hasher.combine(task.extraClockTimesData)
             hasher.combine(task.slotKey)
+            hasher.combine(task.slotCustomData)
         }
         for completion in completions {
             hasher.combine(completion.taskID)
@@ -172,7 +173,7 @@ struct RootView: View {
         router.activeChallenge = ActiveChallenge(
             id: key, alarmID: alarm.id, title: alarm.title, challenge: challenge, destination: alarm.stopDestination,
             expiresAt: max(fire.addingTimeInterval(ChallengeChain.window), Date().addingTimeInterval(60)),
-            showTasks: alarm.isMainTask, pageID: alarm.linkedPageID
+            showTasks: alarm.rule.opensTasks, pageID: alarm.linkedPageID
         )
     }
 

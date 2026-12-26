@@ -53,12 +53,17 @@ public struct BackupTask: Codable, Equatable, Sendable {
     public var slotKey: String?
     /// The owner's category. Absent in older backups.
     public var categoryID: UUID?
+    /// JSON of `SlotCustom` (a typed small task). Absent in older backups.
+    public var customData: Data?
+    /// JSON of `[String: SlotCustom]` copied from the task's alarm. Absent in older backups.
+    public var slotCustomData: Data?
 
     public init(
         id: UUID, title: String, kindRaw: String, repetitionData: Data?, startDayISO: String, endDayISO: String?,
         notes: String, createdAt: Date, sortOrder: Int, alarmID: UUID?, timeData: Data?, pageID: UUID?,
         routineEndISO: String?, extraPrayersData: Data?, blocksApps: Bool? = nil, parentID: UUID? = nil,
-        extraClockTimesData: Data? = nil, slotKey: String? = nil, categoryID: UUID? = nil
+        extraClockTimesData: Data? = nil, slotKey: String? = nil, categoryID: UUID? = nil,
+        customData: Data? = nil, slotCustomData: Data? = nil
     ) {
         self.id = id; self.title = title; self.kindRaw = kindRaw; self.repetitionData = repetitionData
         self.startDayISO = startDayISO; self.endDayISO = endDayISO; self.notes = notes; self.createdAt = createdAt
@@ -66,7 +71,7 @@ public struct BackupTask: Codable, Equatable, Sendable {
         self.routineEndISO = routineEndISO; self.extraPrayersData = extraPrayersData; self.blocksApps = blocksApps
         self.parentID = parentID
         self.extraClockTimesData = extraClockTimesData; self.slotKey = slotKey
-        self.categoryID = categoryID
+        self.categoryID = categoryID; self.customData = customData; self.slotCustomData = slotCustomData
     }
 }
 
@@ -102,12 +107,16 @@ public struct BackupAlarm: Codable, Equatable, Sendable {
     public var extraClockTimesData: Data?
     /// "Each time is a small task". Absent in older backups.
     public var splitIntoParts: Bool?
+    /// JSON of `[String: SlotCustom]`. Absent in older backups.
+    public var slotCustomData: Data?
+    /// The small task this alarm belongs to. Absent in older backups.
+    public var partTaskID: UUID?
 
     public init(
         id: UUID, title: String, note: String, isEnabled: Bool, repetitionData: Data, timeData: Data,
         isMainTask: Bool, createdAt: Date, linkedPageID: UUID?, extraPrayersData: Data?, endDayISO: String?,
         deliveryRaw: String?, challengeData: Data? = nil, destinationData: Data? = nil,
-        extraClockTimesData: Data? = nil, splitIntoParts: Bool? = nil
+        extraClockTimesData: Data? = nil, splitIntoParts: Bool? = nil, slotCustomData: Data? = nil, partTaskID: UUID? = nil
     ) {
         self.id = id; self.title = title; self.note = note; self.isEnabled = isEnabled
         self.repetitionData = repetitionData; self.timeData = timeData; self.isMainTask = isMainTask
@@ -115,6 +124,7 @@ public struct BackupAlarm: Codable, Equatable, Sendable {
         self.endDayISO = endDayISO; self.deliveryRaw = deliveryRaw
         self.challengeData = challengeData; self.destinationData = destinationData
         self.extraClockTimesData = extraClockTimesData; self.splitIntoParts = splitIntoParts
+        self.slotCustomData = slotCustomData; self.partTaskID = partTaskID
     }
 }
 

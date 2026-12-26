@@ -7,6 +7,7 @@ struct PartDraft: Identifiable, Equatable {
     var id = UUID()
     var existingID: UUID?
     var title: String
+    var custom = SlotCustom()
 }
 
 struct TaskEditorView: View {
@@ -43,6 +44,8 @@ struct TaskEditorView: View {
     /// Small tasks: when there are any, this is a big task that is done when all of them are.
     @State private var parts: [PartDraft] = []
     @State private var partsLoaded = false
+    /// The small task whose choices are open.
+    @State private var customizing: PartDraft.ID?
 
     init(target: EditorTarget) {
         self.target = target
@@ -174,6 +177,19 @@ struct TaskEditorView: View {
                         .disabled(!canSave)
                 }
             }
+            .navigationDestination(item: $customizing) { id in
+                if let index = parts.firstIndex(where: { $0.id == id }) {
+                    SmallTaskOptionsView(
+                        name: parts[index].title.isEmpty ? String(localized: "مهمة صغيرة") : parts[index].title, slotTime: nil,
+                        custom: Binding(
+                            get: { parts.first { $0.id == id }?.custom ?? SlotCustom() },
+                            set: { value in
+                                if let i = parts.firstIndex(where: { $0.id == id }) { parts[i].custom = value }
+                            }
+                        )
+                    )
+                }
+            }
             .onChange(of: kind) { _, newKind in
                 if newKind == .main && scheduleType == .anytime { scheduleType = .once }
             }
@@ -190,7 +206,24 @@ struct TaskEditorView: View {
                         .font(.footnote)
                         .foregroundStyle(Theme.textSecondary)
                         .accessibilityHidden(true)
-                    TextField("مهمة صغيرة", text: $part.title)
+                    VStack(alignment: .leading, spacing: 2) {
+                        TextField("مهمة صغيرة", text: $part.title)
+                        if part.custom.hasOwnAlarm {
+                            Text(SmallTaskText.summary(part.custom, typed: true, digits: digits))
+                                .font(.caption)
+                                .foregroundStyle(Theme.primaryStrong)
+                        }
+                    }
+                    if scheduleType != .anytime {
+                        Button { customizing = part.id } label: {
+                            Image(systemName: "slider.horizontal.3")
+                                .foregroundStyle(Theme.primaryStrong)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.bounce)
+                        .accessibilityLabel(Text("تخصيص المهمة الصغيرة"))
+                    }
                 }
             }
             .onDelete { parts.remove(atOffsets: $0) }
@@ -218,7 +251,7 @@ struct TaskEditorView: View {
         // Small tasks made from the alarm's times are managed by the alarm, not typed here.
         parts = allTasks.parts(of: task)
             .filter { $0.endDay == nil && $0.slotKey == nil }
-            .map { PartDraft(existingID: $0.id, title: $0.title) }
+            .map { PartDraft(existingID: $0.id, title: $0.title, custom: $0.custom) }
     }
 
     /// Saves the small tasks under `saved`. When the big task was split (it had history and its schedule
@@ -229,9 +262,10 @@ struct TaskEditorView: View {
         var partStart = today
         if case .once(let day)? = repetition { partStart = day }
 
-        func makePart(_ title: String, order: Int) {
+        func makePart(_ title: String, _ custom: SlotCustom, order: Int) {
             let part = TaskRecord(title: title, kind: kind, repetition: repetition, startDay: partStart, sortOrder: order)
             part.parentID = saved.id
+            part.custom = custom
             context.insert(part)
         }
 
@@ -240,17 +274,18 @@ struct TaskEditorView: View {
             let title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !title.isEmpty else { continue }
             guard let id = draft.existingID, let part = oldParts.first(where: { $0.id == id }) else {
-                makePart(title, order: order)
+                makePart(title, draft.custom, order: order)
                 continue
             }
             let partHasHistory = completions.contains { $0.taskID == part.id }
             if isSplit && partHasHistory {
-                makePart(title, order: order)   // the old one stops below with the rest of the old big task
+                makePart(title, draft.custom, order: order)   // the old one stops below with the rest of the old big task
                 continue
             }
             kept.insert(part.id)
             part.parentID = saved.id
             part.title = title
+            part.custom = draft.custom
             part.sortOrder = order
             part.kind = kind
             part.repetition = repetition
@@ -294,7 +329,7 @@ struct TaskEditorView: View {
             repetition: alarm.repetition, time: alarm.time, extraPrayers: alarm.extraPrayers,
             endDay: alarm.endDay, delivery: alarm.delivery,
             challenge: alarm.challenge, stopDestination: alarm.stopDestination,
-            extraClockTimes: alarm.extraClockTimes, splitIntoParts: alarm.splitIntoParts
+            extraClockTimes: alarm.extraClockTimes, splitIntoParts: alarm.splitIntoParts, slotCustom: alarm.slotCustom
         )
     }
 
@@ -321,6 +356,7 @@ struct TaskEditorView: View {
                     task.time = nil
                     task.extraPrayers = []
                     task.extraClockTimes = []
+                    task.slotCustomData = nil
                     task.routineEnd = nil
                 }
                 saved.alarmID = nil
@@ -338,6 +374,7 @@ struct TaskEditorView: View {
             extraClockTimes: alarmSchedule.time.isPrayerBased ? [] : alarmSchedule.extraClockTimes,
             splitIntoParts: kind == .main && alarmSchedule.splitIntoParts
         )
+        rule.slotCustom = SlotCustom.kept(alarmSchedule.slotCustom, for: rule.slots)
         if let existing {
             rule.id = existing.id
             rule.isEnabled = existing.isEnabled
@@ -351,10 +388,7 @@ struct TaskEditorView: View {
         }
         if kind == .main {
             saved.alarmID = rule.id
-            saved.time = rule.time
-            saved.extraPrayers = rule.extraPrayers
-            saved.extraClockTimes = rule.extraClockTimes
-            saved.routineEnd = rule.endDay
+            saved.copyTimes(from: rule)
         }
         AlarmActions.syncSlotParts(
             of: saved, rule: kind == .main ? rule : nil, tasks: allTasks, completions: completions, context: context, today: today
@@ -464,7 +498,12 @@ struct TaskEditorView: View {
         saved.categoryID = categoryID
         applyParts(to: saved, previous: previous, repetition: repetition, today: today)
         applyAlarm(to: saved, previous: previous, repetition: repetition, title: trimmed)
+        // Again now that the big task's alarm is settled (it may just have been removed).
+        AlarmActions.syncPartAlarms(context: context)
         try? context.save()
+        if parts.contains(where: { $0.custom.hasOwnAlarm }) {
+            Task { @MainActor in await AlarmActions.requestAndReplan() }
+        }
         dismiss()
     }
 }

@@ -128,7 +128,7 @@ struct ScheduleFields: View {
         }
 
         if showsPartsSwitch {
-            PartsSwitchSection(isOn: $schedule.splitIntoParts, slotCount: previewRule.slots.count)
+            PartsSwitchSection(isOn: $schedule.splitIntoParts, rule: previewRule, customs: $schedule.slotCustom)
         }
 
         DeliveryPicker(delivery: $schedule.delivery)

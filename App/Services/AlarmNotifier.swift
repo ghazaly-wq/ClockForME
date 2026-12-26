@@ -77,7 +77,7 @@ enum AlarmNotifier {
         content.threadIdentifier = rule.id.uuidString
         content.userInfo = [
             "kind": "alarmnote",
-            "showTasks": rule.isMainTask,
+            "showTasks": rule.opensTasks,
             "pageID": rule.linkedPageID?.uuidString ?? ""
         ]
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)

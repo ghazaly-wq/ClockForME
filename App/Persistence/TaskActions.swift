@@ -112,12 +112,14 @@ enum TaskActions {
         let undo = deleteOne(task, hasHistory: task.hasHistory(tasks: all, completions: completions), context: context, today: today)
         guard !parts.isEmpty else {
             try? context.save()
+            AlarmActions.syncPartAlarms(context: context)
             return undo
         }
         let partUndos = parts.map { part in
             deleteOne(part, hasHistory: completions.contains { $0.taskID == part.id }, context: context, today: today)
         }
         try? context.save()
+        AlarmActions.syncPartAlarms(context: context)
         return .compound(undo, parts: partUndos)
     }
 
@@ -136,6 +138,7 @@ enum TaskActions {
     static func undoDelete(_ undo: DeleteUndo, context: ModelContext) {
         restore(undo, context: context)
         try? context.save()
+        AlarmActions.syncPartAlarms(context: context)
     }
 
     private static func restore(_ undo: DeleteUndo, context: ModelContext) {

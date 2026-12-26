@@ -41,6 +41,10 @@ final class TaskRecord {
     var slotKey: String? = nil
     /// The owner's category (`CategoryRecord.id`). Small tasks have none of their own; they go by their big task's.
     var categoryID: UUID? = nil
+    /// JSON of `SlotCustom`: the owner's choices for a small task he typed.
+    var customData: Data? = nil
+    /// JSON of `[String: SlotCustom]` copied from the task's alarm, so the task knows its small tasks' own times.
+    var slotCustomData: Data? = nil
 
     init(
         id: UUID = UUID(),

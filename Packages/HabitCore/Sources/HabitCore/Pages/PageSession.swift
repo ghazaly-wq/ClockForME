@@ -165,13 +165,16 @@ public enum PageLogic {
     /// The alarm for a scheduled page: same title as the page, same schedule and time.
     public static func alarmRule(for page: PageDefinition, existingID: UUID = UUID()) -> AlarmRule? {
         guard let schedule = page.schedule else { return nil }
-        return AlarmRule(
+        let rule = AlarmRule(
             id: existingID, title: page.name, repetition: schedule.repetition, time: schedule.time,
             isMainTask: false, linkedPageID: page.id, extraPrayers: schedule.extraPrayers, endDay: schedule.endDay,
             delivery: schedule.delivery, challenge: schedule.challenge, stopDestination: schedule.stopDestination,
             extraClockTimes: schedule.time.isPrayerBased ? [] : schedule.extraClockTimes,
             splitIntoParts: page.isMainTask && schedule.splitIntoParts
         )
+        var withChoices = rule
+        withChoices.slotCustom = SlotCustom.kept(schedule.slotCustom, for: rule.slots)
+        return withChoices
     }
 
     /// The target of a progress bar that follows several numbers: the owner's own target if set,

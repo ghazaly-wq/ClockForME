@@ -108,7 +108,7 @@ enum PageActions {
         today: DayKey
     ) {
         // The alarm: same schedule as the page; the owner may switch it off in the Alarms list.
-        let linkedAlarm = alarms.first { $0.linkedPageID == page.id }
+        let linkedAlarm = alarms.first { $0.linkedPageID == page.id && $0.partTaskID == nil }
         if let rule = PageLogic.alarmRule(for: page, existingID: linkedAlarm?.id ?? UUID()) {
             if let linkedAlarm {
                 var updated = rule
@@ -155,10 +155,7 @@ enum PageActions {
             AlarmActions.syncSlotParts(of: task, rule: partsRule, tasks: tasks, completions: completions, context: context, today: today)
         } else {
             active.title = page.name
-            active.time = schedule.time
-            active.extraPrayers = schedule.extraPrayers
-            active.extraClockTimes = schedule.time.isPrayerBased ? [] : schedule.extraClockTimes
-            active.routineEnd = schedule.endDay
+            if let partsRule { active.copyTimes(from: partsRule) }
             active.categoryID = page.categoryID
             active.kind = .main
             active.repetition = schedule.repetition
@@ -175,10 +172,7 @@ enum PageActions {
     private static func insertTask(_ page: PageDefinition, schedule: PageSchedule, start: DayKey, order: Int, notes: String, context: ModelContext) -> TaskRecord {
         let task = TaskRecord(title: page.name, kind: .main, repetition: schedule.repetition, startDay: start, notes: notes, sortOrder: order)
         task.pageID = page.id
-        task.time = schedule.time
-        task.extraPrayers = schedule.extraPrayers
-        task.extraClockTimes = schedule.time.isPrayerBased ? [] : schedule.extraClockTimes
-        task.routineEnd = schedule.endDay
+        if let rule = PageLogic.alarmRule(for: page) { task.copyTimes(from: rule) }
         task.categoryID = page.categoryID
         context.insert(task)
         return task
@@ -251,6 +245,11 @@ enum PageActions {
                 context.delete(alarm)
             } else {
                 alarm.linkedPageID = nil
+                // The task that stays keeps its alarm, so its small tasks (and finishing it early) still work.
+                if alarm.partTaskID == nil, let task = tasks.first(where: { $0.pageID == id && $0.endDay == nil && $0.parentID == nil }) {
+                    alarm.isMainTask = true
+                    task.alarmID = alarm.id
+                }
             }
         }
         for task in tasks where task.pageID == id {

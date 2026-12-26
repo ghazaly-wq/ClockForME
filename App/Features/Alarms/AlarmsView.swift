@@ -22,6 +22,8 @@ struct AlarmsView: View {
 
     @State private var now = Date()
     @State private var editor: AlarmEditorTarget?
+    /// A small task's alarm is edited from its big task.
+    @State private var taskSheet: EditorTarget?
     @State private var authStatus: AlarmManager.AuthorizationState?
     @State private var notificationStatus: UNAuthorizationStatus?
     @State private var undoToken: DeletedAlarmSnapshot?
@@ -40,7 +42,8 @@ struct AlarmsView: View {
         let todayEntries = entries
             .filter { $0.alarm.isEnabled && $0.todayFire != nil }
             .sorted { ($0.todayFire ?? .distantFuture) < ($1.todayFire ?? .distantFuture) }
-        let allEntries = entries.sorted { sortKey($0.shownAt, calendar) < sortKey($1.shownAt, calendar) }
+        let allEntries = nested(entries.sorted { sortKey($0.shownAt, calendar) < sortKey($1.shownAt, calendar) })
+        let nestedIDs = Set(alarms.flatMap { AlarmActions.partAlarms(of: $0, alarms: alarms, tasks: tasks) }.map(\.id))
         let quiet = QuietSchedule(storedText: quietText)
         let needsLocation = !hasLocation && alarms.contains { $0.isEnabled && $0.time.isPrayerBased }
 
@@ -97,7 +100,7 @@ struct AlarmsView: View {
                         .listRowBackground(Theme.card)
                     }
                     Section("كل التنبيهات") {
-                        ForEach(allEntries, id: \.alarm.id) { row($0) }
+                        ForEach(allEntries, id: \.alarm.id) { row($0, isNested: nestedIDs.contains($0.alarm.id)) }
                     }
                     .listRowBackground(Theme.card)
                 }
@@ -112,6 +115,10 @@ struct AlarmsView: View {
         .animation(.spring(duration: 0.3), value: undoToken != nil)
         .sheet(item: $editor) { target in
             AlarmEditorView(target: target)
+                .appRoot()
+        }
+        .sheet(item: $taskSheet) { target in
+            TaskEditorView(target: target)
                 .appRoot()
         }
         .task(id: scenePhase) {
@@ -136,7 +143,22 @@ struct AlarmsView: View {
         let todayFire: Date?
     }
 
-    private func row(_ entry: Entry) -> some View {
+    /// Each alarm followed by the alarms of its small tasks.
+    private func nested(_ entries: [Entry]) -> [Entry] {
+        let byID = Dictionary(entries.map { ($0.alarm.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var children: [UUID: [Entry]] = [:]
+        var inside = Set<UUID>()
+        for entry in entries {
+            let parts = AlarmActions.partAlarms(of: entry.alarm, alarms: alarms, tasks: tasks).compactMap { byID[$0.id] }
+            guard !parts.isEmpty else { continue }
+            children[entry.alarm.id] = parts
+            inside.formUnion(parts.map(\.alarm.id))
+        }
+        return entries.filter { !inside.contains($0.alarm.id) }.flatMap { [$0] + (children[$0.alarm.id] ?? []) }
+    }
+
+    /// `isNested`: a small task's alarm shown under its big task's, whose switch controls it.
+    private func row(_ entry: Entry, isNested: Bool = false) -> some View {
         let alarm = entry.alarm
         let timeText: String
         switch alarm.time {
@@ -150,17 +172,23 @@ struct AlarmsView: View {
             : RepetitionText.summary(of: alarm.repetition, digits: digits) + AlarmText.endSuffix(of: alarm.rule, digits: digits)
 
         return HStack(spacing: 8) {
+            if isNested {
+                Image(systemName: "arrow.turn.down.left")
+                    .foregroundStyle(Theme.textSecondary)
+                    .padding(.leading, 12)
+                    .accessibilityHidden(true)
+            }
             Button { openAlarm(alarm) } label: {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(timeText)
-                        .font(.system(size: 38, weight: .light))
+                        .font(.system(size: isNested ? 26 : 38, weight: .light))
                         .monospacedDigit()
                         .foregroundStyle(Theme.textPrimary)
                     HStack(spacing: 6) {
                         Text(alarm.title)
                             .font(.subheadline.bold())
                             .foregroundStyle(Theme.textPrimary)
-                        if alarm.linkedPageID != nil {
+                        if alarm.linkedPageID != nil, !isNested {
                             Label("صفحة", systemImage: "square.grid.2x2")
                                 .font(.caption2.bold())
                                 .foregroundStyle(Theme.primaryStrong)
@@ -216,13 +244,15 @@ struct AlarmsView: View {
             .buttonStyle(.bounce)
             .accessibilityHint(Text("اضغط للتعديل"))
 
-            Toggle(alarm.title, isOn: enabledBinding(alarm))
-                .labelsHidden()
+            if !isNested {
+                Toggle(alarm.title, isOn: enabledBinding(alarm))
+                    .labelsHidden()
+            }
         }
         .opacity(alarm.isEnabled ? 1 : 0.45)
         .padding(.vertical, 4)
         .swipeActions(edge: .trailing) {
-            if alarm.linkedPageID == nil {
+            if alarm.linkedPageID == nil, alarm.partTaskID == nil {
             Button(role: .destructive) {
                 showUndo(AlarmActions.delete(
                     alarm, tasks: tasks, completions: completions, context: context,
@@ -244,6 +274,10 @@ struct AlarmsView: View {
         if let pageID = alarm.linkedPageID {
             router.openPageID = pageID
             router.selectedTab = .pages
+        } else if let partID = alarm.partTaskID {
+            guard let part = tasks.first(where: { $0.id == partID }),
+                  let parent = tasks.first(where: { $0.id == part.parentID }) else { return }
+            taskSheet = .edit(parent)
         } else {
             editor = .edit(alarm)
         }
@@ -253,9 +287,7 @@ struct AlarmsView: View {
         Binding(
             get: { alarm.isEnabled },
             set: { newValue in
-                alarm.isEnabled = newValue
-                try? context.save()
-                if !newValue { AlarmScheduler.cancelAll(forRule: alarm.id) }
+                AlarmActions.setEnabled(newValue, alarm: alarm, alarms: alarms, tasks: tasks, context: context)
                 Task { @MainActor in await AlarmActions.requestAndReplan() }
             }
         )
@@ -306,7 +338,7 @@ struct AlarmsView: View {
         var rule = alarm.rule
         rule.repetition = .daily
         rule.endDay = nil
-        return NotificationPlanner.fireDate(of: rule, on: DayKey(date: now, calendar: calendar), provider: provider, calendar: calendar)
+        return NotificationPlanner.dueTimes(of: rule, on: DayKey(date: now, calendar: calendar), provider: provider, calendar: calendar).first
     }
 
     private func todayFire(of alarm: AlarmRecord, today: DayKey, calendar: Calendar) -> Date? {
