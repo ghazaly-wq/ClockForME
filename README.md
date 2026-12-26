@@ -1,9 +1,10 @@
 # Habits — عاداتي (ClockForME)
 
 An Arabic-first, right-to-left iPhone app for building habits. It combines tasks, real ringing alarms
-tied to clock times or Islamic prayer times, challenge alarms, gamification (streaks, XP, levels,
-achievements, a cosmetic shop, custom rewards), a custom page builder, a Lock Screen Live Activity and
-widgets. Everything runs on-device with no server.
+tied to clock times or Islamic prayer times, challenge alarms, per-task app blocking, gamification (streaks,
+XP, levels, achievements, a cosmetic shop, custom rewards, sound effects), a custom page builder with optional
+AI features (bring your own key), a Lock Screen Live Activity and widgets. All data stays on the phone and there
+is no server of ours.
 
 > **This README is the guide for anyone who wants to understand, change or extend the project.**
 > **Part 1 is in English. Part 2 (below it) is the same guide in Arabic.**
@@ -29,17 +30,19 @@ widgets. Everything runs on-device with no server.
 
 | Area | What it does |
 |---|---|
-| **Tasks** | Main and secondary tasks. Repetition: once, weekly (any weekdays), monthly (any days). Secondary tasks can be "anytime, until done". Drag to reorder, filters (all / main / secondary), undo delete. |
-| **Alarms** | Real alarms through **AlarmKit** that ring even in Silent mode, or notification-only alarms. Time can be a clock time or **relative to prayers** ("30 min before Fajr"), on one or several prayers. Routines can have an end date. An alarm can be a **main-task alarm** that creates and keeps a linked main task. If that task is already done for the day, the alarm does not ring that day (undo the task and it rings again). |
+| **Tasks** | Main and secondary tasks. Repetition: once, weekly (any weekdays), monthly (any days). Secondary tasks can be "anytime, until done". **Compound tasks** hold small tasks. Drag to reorder, filters (all / main / secondary), undo delete. |
+| **Alarms** | Real alarms through **AlarmKit** that ring even in Silent mode, or notification-only alarms. Time can be a clock time or **relative to prayers** ("30 min before Fajr"), on one or several prayers, or several clock times a day. Each time can become its own small task. Routines can have an end date. An alarm can be a **main-task alarm** that creates and keeps a linked main task. If that task is already done for the day, the alarm does not ring that day (undo the task and it rings again). |
 | **Challenge alarms** | The alarm keeps ringing until a challenge is solved: math, walking steps, typing a phrase, shaking the phone, or memorizing digits. A **stop destination** can open a link, an app URL, or a Shortcut afterwards. |
+| **App blocking** | A main task with an alarm can lock chosen apps until it is done, through a Shortcuts automation. |
+| **AI (your own key)** | An assistant that builds pages, an AI block inside pages with its own instructions, and food calorie and macro lookup. |
 | **Home** | Greeting, Gregorian and Hijri date, next prayer with countdown, scrollable calendar strip (past and future days), today's progress and streak, next main task, upcoming alarms, level card, closest goals, recent achievements, Live Activity controls. |
-| **Progress** | Streak, XP, levels with Arabic titles, points, ~50 achievements (some hidden), owner-defined **rewards**, a **shop** of cosmetics (themes, level-card frames, celebration effects, progress-bar styles, alternate app icons), and statistics (yearly heatmap, weekly completion, XP over 30 days). |
-| **Custom pages** | A block-based page builder with 21 block types (inputs, sets table, counters, timers, stopwatch, charts, history, images, links, action buttons…). Pages have tabs (optionally rotating), sessions with history and "last time" hints, an optional schedule that creates an alarm and a main task, and templates (workout, reading, water, study, plus user-saved). |
+| **Progress** | Streak, XP, levels with Arabic titles, points, ~50 achievements (some hidden), owner-defined **rewards**, a **shop** of cosmetics (themes, level-card frames, celebration effects, progress-bar styles, alternate app icons), sound effects, and statistics (yearly heatmap, weekly completion, XP over 30 days). |
+| **Custom pages** | A block-based page builder with 24 block types (inputs, sets table, counters, timers, stopwatch, charts, history, images, links, action buttons…). Pages have tabs (optionally rotating), sessions with history and "last time" hints, an optional schedule that creates an alarm and a main task, and templates (workout, reading, water, study, calories, plus user-saved). |
 | **Lock Screen** | Live Activity with one segment per main task, the next task, and percent done. Widgets: small, medium, and Lock Screen circular, rectangular, and inline. |
 | **Calc block** | A page block that computes a value from other blocks: sum, average, difference, product or ratio, with per-input weights (calories = protein×4 + carbs×4 + fat×9), optional multiplier, a period (today, 7-day average, 7-day total) and a goal (fixed or read from another block; number blocks can be set to remember their value across days so a goal is typed once). Sets tables can have up to 4 columns and any number of rows, so a meal can list foods with their macros. The AI page builder knows this block (`CalcEngine` and `AIPageBuilder` in HabitCore). |
 | **Nutrition lookup** | A page block: type what you ate, the AI returns calories and macros (it searches the web when the key is Google, OpenAI or Qwen, otherwise it estimates and says so), and the rows are added to the chosen meal's sets table. Answers are cached on the device. The built-in **سعراتي** template combines it with goals (calorie goal and macro percentages typed once), meals, daily totals against goal, and 7-day averages (`NutritionLookup`, `NutritionCache` in HabitCore; `NutritionStore` in the app). |
-| **AI keys** | Settings > AI keys: pick a provider (Google AI, ChatGPT, Kimi, Qwen, DeepSeek), paste your own key, and follow an illustrated how-to for that provider. Keys live in the device Keychain only (not in backups) and form an ordered fallback list (`AIKeyBook` in HabitCore, `AIKeyStore` in the app). No AI feature calls them yet. |
-| **Settings** | Appearance (auto, light, dark), Western or Arabic-Indic digits, day-start hour, prayer location (GPS once, Saudi city list, or coordinates), custom alarm sound, Live Activity options, morning reminder, multi-prayer task options, backup and restore, signature-expiry reminder, alarm diagnostics, reset all data. |
+| **AI keys** | Settings > AI keys: pick a provider (Google AI, ChatGPT, Kimi, Qwen, DeepSeek), paste your own key, and follow an illustrated how-to for that provider. Keys live in the device Keychain only (not in backups) and form an ordered fallback list (`AIKeyBook` in HabitCore, `AIKeyStore` in the app). The page builder, AI block and nutrition lookup use them. |
+| **Settings** | Appearance (auto, light, dark), Western or Arabic-Indic digits, day-start hour, prayer location (GPS once, Saudi city list, or coordinates), custom alarm sound, Live Activity options, morning reminder, task-time display options, sound effects, app blocking, backup and restore, signature-expiry reminder, alarm diagnostics, reset all data. |
 
 The UI is **Arabic only** (casual Saudi dialect), **RTL**, locale `ar_SA`, with weeks starting on
 Sunday. Text fields accept any language.
@@ -54,13 +57,14 @@ Sunday. Text fields accept any language.
 | Alarms | **AlarmKit** (iOS 26) |
 | Notifications | `UserNotifications` |
 | Lock Screen | **ActivityKit** (Live Activity) and **WidgetKit** (extension target) |
-| Intents | `AppIntents` (`LiveActivityIntent` for the alarm stop button) |
+| Intents | `AppIntents` (`LiveActivityIntent` for the alarm stop button, `BlockStatusIntent` for app blocking) |
+| AI | HTTPS straight from the phone to the chosen provider; keys in the Keychain |
 | Background | `BGTaskScheduler` app refresh |
 | Sensors | CoreMotion (`CMPedometer`, accelerometer) and CoreLocation (one-shot) |
 | Prayer times | [`adhan-swift`](https://github.com/batoulapps/adhan-swift) 1.5: Umm al-Qura method, Shafi'i Asr |
 | Project generation | **XcodeGen** (`project.yml`). The `.xcodeproj` is not committed. |
 | CI | GitHub Actions on `macos-26` |
-| Tests | XCTest, about 167 unit tests on the `HabitCore` package |
+| Tests | XCTest, about 250 unit tests on the `HabitCore` package |
 
 **Minimum iOS:** 26.1 (AlarmKit and the APIs used require iOS 26). iPhone only, portrait.
 
@@ -98,8 +102,8 @@ Push to `main` or run the workflow manually. GitHub Actions builds an **unsigned
 ├── docs/design/layout-reference.png# layout reference: curved header, curved bottom bar, round Home button
 ├── Packages/HabitCore/             # PURE logic package (no UI, no SwiftData) + all unit tests
 │   ├── Sources/HabitCore/
-│   │   ├── Common/        DayKey, AppearanceMode, DigitStyle/NumberFormatting, SignatureMath
-│   │   ├── Tasks/         TaskKind, TaskSpec, DayProgress
+│   │   ├── Common/        DayKey, AppearanceMode, DigitStyle/NumberFormatting, SignatureMath, ShuffleBag
+│   │   ├── Tasks/         TaskKind, TaskSpec, DayProgress, CompoundRules, AppBlock
 │   │   ├── Recurrence/    Weekday, Repetition
 │   │   ├── Streak/        StreakEngine
 │   │   ├── Progress/      XP, points, levels, titles, streak milestones
@@ -110,7 +114,8 @@ Push to `main` or run the workflow manually. GitHub Actions builds an **unsigned
 │   │   ├── Home/          greeting, next prayer, countdown, next main task
 │   │   ├── Prayer/        Prayer, Direction, PrayerTimeProviding, AdhanPrayerTimes
 │   │   ├── Alarms/        AlarmRule, TimeSpec, NotificationPlanner, challenges, chain & ledger
-│   │   ├── Pages/         block schema, sessions & logic, tree editing, templates
+│   │   ├── Pages/         block schema, sessions & logic, tree editing, templates, CalcEngine
+│   │   ├── AI/            keys, requests per provider, page builder, nutrition lookup
 │   │   └── Backup/        versioned backup document + coding/validation
 │   └── Tests/HabitCoreTests/       one file per area + TestSupport (fixed prayer times…)
 ├── App/                            # iOS app target
@@ -119,8 +124,8 @@ Push to `main` or run the workflow manually. GitHub Actions builds an **unsigned
 │   ├── Persistence/                # SwiftData models + *Actions (all writes)
 │   ├── Services/                   # AlarmScheduler, AlarmNotifier, LiveActivityController, AppDelegate, …
 │   ├── Design/                     # CurvedPage/Header, shapes, Metrics, Motion, ChoiceChip, SettingsKey, appRoot
-│   ├── Features/                   # Home, Tasks, Alarms, Challenges, Pages, Progress, Settings
-│   └── Resources/                  # Localizable.xcstrings (source: ar), InfoPlist.xcstrings, Assets (11 icons)
+│   ├── Features/                   # Home, Tasks, Alarms, Challenges, AppBlock, AI, Pages, Progress, Settings
+│   └── Resources/                  # Localizable.xcstrings (source: ar), InfoPlist.xcstrings, Assets (11 icons), Sounds
 ├── Shared/                         # compiled into BOTH the app and the widget extension
 │   ├── AppGroup.swift, Theme.swift, WidgetSnapshot.swift, TodayActivityAttributes.swift,
 │   └── AlarmMetadata.swift, ProgressVisuals.swift, SharedFormat.swift (+ DeepLink)
@@ -334,7 +339,7 @@ a shake sensor fall back to math.
   creates a linked alarm and, if `isMainTask` is set, a linked main task), `pinnedToHome`, and `anchorDay`.
 - **`Block` is one flexible struct.** Every field has a default when decoding, so old pages always load.
   Add new fields with defaults, and bump `pageSchemaVersion` only for breaking changes.
-- **21 block kinds:**
+- **24 block kinds:**
   - **Layout:** heading, text, divider, container (nests other blocks), image, link.
   - **Input:** text field, number, sets table, counter, checkbox, checklist, choice, rating, date and time.
   - **Time:** timer (sends a local notification when done), stopwatch.
@@ -342,11 +347,13 @@ a shake sensor fall back to math.
     `setsTotal`), history.
   - **Action:** button (`finishSession`, `completeTask`, `startTimer`, `openPage`, `openAlarm`,
     `addSecondaryTask`, `clearFields`).
+  - **Smart:** AI helper (`ai`), calculation (`calc`), food lookup (`nutrition`).
+- **AI page builder:** you describe a page, preview it, refine it and save it. The AI block can read the page's data.
 - **`PageSession`** stores values keyed by block id. It provides "last time" hints, untouched sessions
   aren't saved, and **finishing a session** completes the page's linked main task for today.
 - The page has two modes: **use** (`PageUseView`) and **edit** (`PageEditView`). Pure tree operations are
   in `PageTree.swift`.
-- **Templates:** workout (Full Body A/B/C rotation), reading, water, study, and user-saved templates.
+- **Templates:** workout (Full Body A/B/C rotation), reading, water, study, calories, and user-saved templates.
 
 ### 6.10 Widgets and Live Activity
 - The app writes `WidgetSnapshot` to the App Group container. `AppGroup.identifier` prefers the
@@ -365,7 +372,7 @@ a shake sensor fall back to math.
   everything**.
 - **Weekly automatic copies** are saved to `Documents/Backups` (`habits-backup-YYYY-MM-DD.json`). The 4
   newest are kept, and they're visible in the Files app.
-- The custom alarm sound file isn't backed up.
+- The custom alarm sound file and AI keys aren't backed up.
 
 ### 6.12a Sound effects
 Four moments have sounds: task done, achievement / level up, day complete and shop purchase (`SoundEvent`). Each has
@@ -380,7 +387,8 @@ follows the media volume, and doesn't stop the user's music. A Settings switch
 All keys are in `SettingsKey` (`App/Design/AppRoot.swift`, plus an extension in `BackupService.swift`):
 appearance, digitStyle, dayStartHour, prayer location, equipped shop items, Live Activity options, morning
 reminder, alarmSound (imported audio converted to `.caf` in `Library/Sounds`, up to 29 seconds),
-taskShowAllTimes, taskFollowsNextRing, autoBackupEnabled, lastBackupAt, signatureReminderEnabled.
+taskShowAllTimes, taskFollowsNextRing, autoBackupEnabled, lastBackupAt, signatureReminderEnabled,
+soundEffectsEnabled, appBlockEnabled.
 
 ## 7. Design system
 - **Look:** white and greens (black and green in dark mode), a **curved header** with an arc, and a
@@ -522,14 +530,17 @@ whole history at once. Make sure that's what you want.
 
 | القسم | وش يسوي |
 |---|---|
-| **المهمات** | مهمات رئيسية وفرعية. التكرار: مرة وحدة، أسبوعي (أي أيام)، شهري (أي تواريخ). الفرعية ممكن تكون "بدون موعد لين تنجزها". ترتيب بالسحب، وفلترة (الكل / الرئيسية / الفرعية)، وتراجع عن الحذف. |
-| **التنبيهات** | منبهات حقيقية عن طريق **AlarmKit** ترن حتى لو الجوال صامت، أو تنبيه إشعار فقط. الوقت إما ساعة عادية أو **بالنسبة للصلاة** ("قبل الفجر بـ 30 دقيقة")، على صلاة وحدة أو أكثر. الروتين ممكن يكون له تاريخ نهاية. والتنبيه ممكن يكون **تنبيه مهمة رئيسية** يسوي مهمة مرتبطة فيه ويحدّثها. |
+| **المهمات** | مهمات رئيسية وفرعية، ومهمات كبيرة فيها مهمات صغيرة. التكرار: مرة وحدة، أسبوعي (أي أيام)، شهري (أي تواريخ). الفرعية ممكن تكون "بدون موعد لين تنجزها". ترتيب بالسحب، وفلترة (الكل / الرئيسية / الفرعية)، وتراجع عن الحذف. |
+| **التنبيهات** | منبهات حقيقية عن طريق **AlarmKit** ترن حتى لو الجوال صامت، أو تنبيه إشعار فقط. الوقت إما ساعة عادية أو **بالنسبة للصلاة** ("قبل الفجر بـ 30 دقيقة")، على صلاة وحدة أو أكثر، أو أكثر من ساعة في اليوم، وكل وقت ممكن يصير مهمة صغيرة. والمنبه ما يرن إذا مهمته خلصت. الروتين ممكن يكون له تاريخ نهاية. والتنبيه ممكن يكون **تنبيه مهمة رئيسية** يسوي مهمة مرتبطة فيه ويحدّثها. |
 | **منبهات التحدي** | المنبه يظل يرن لين تحل تحدي: معادلات، أو مشي خطوات، أو كتابة جملة، أو هز الجوال، أو حفظ أرقام. و**وجهة الإيقاف** تفتح رابط أو تطبيق أو اختصار بعدها. |
+| **قفل التطبيقات** | المهمة الرئيسية اللي لها تنبيه تقدر تقفل تطبيقات تختارها لين تخلص، عن طريق أتمتة في الاختصارات. |
+| **الذكاء الاصطناعي (بمفتاحك)** | مساعد يبني الصفحات، وقطعة ذكاء داخل الصفحة، وبحث عن سعرات وماكروز الأكل. المزودين: Google AI وChatGPT وKimi وQwen وDeepSeek، والمفاتيح في Keychain. |
+| **قطعة الحساب** | تحسب من قطع ثانية (جمع، متوسط، فرق، ضرب، نسبة) مع أوزان وفترة وهدف. |
 | **الرئيسية** | التحية، والتاريخ الميلادي والهجري، والصلاة الجاية مع عد تنازلي، وشريط تقويم يتمرر (أيام ماضية وقادمة)، وتقدم اليوم والستريك، والمهمة الرئيسية التالية، والتنبيهات القادمة، وبطاقة المستوى، وأقرب الأهداف، وآخر الإنجازات، وأزرار العرض الحي. |
-| **التقدم** | ستريك، وخبرة، ومستويات بألقاب عربية، ونقاط، وتقريباً ٥٠ إنجاز (بعضها مخفي)، و**جوائز** يحددها المستخدم، و**متجر** تجميلي (ثيمات، إطارات لبطاقة المستوى، مؤثرات احتفال، أشكال شريط التقدم، أيقونات بديلة)، وإحصائيات (خريطة حرارية لسنة، ونسبة الإنجاز الأسبوعية، والخبرة لآخر ٣٠ يوم). |
-| **الصفحات الخاصة** | باني صفحات من القطع فيه ٢١ نوع (إدخال، جدول مجموعات، عدادات، مؤقتات، ساعة إيقاف، رسوم بيانية، سجل، صور، روابط، أزرار إجراءات…). الصفحة لها تبويبات (ممكن تدور)، وجلسات بسجل وتلميح "آخر مرة"، وموعد اختياري يسوي تنبيه ومهمة رئيسية، وقوالب (تمارين، قراءة، ماء، مذاكرة، وقوالب المستخدم). |
+| **التقدم** | ستريك، وخبرة، ومستويات بألقاب عربية، ونقاط، وتقريباً ٥٠ إنجاز (بعضها مخفي)، و**جوائز** يحددها المستخدم، و**متجر** تجميلي (ثيمات، إطارات لبطاقة المستوى، مؤثرات احتفال، أشكال شريط التقدم، أيقونات بديلة)، ومؤثرات صوتية، وإحصائيات (خريطة حرارية لسنة، ونسبة الإنجاز الأسبوعية، والخبرة لآخر ٣٠ يوم). |
+| **الصفحات الخاصة** | باني صفحات من القطع فيه ٢٤ نوع (إدخال، جدول مجموعات، عدادات، مؤقتات، ساعة إيقاف، رسوم بيانية، سجل، صور، روابط، أزرار إجراءات…). الصفحة لها تبويبات (ممكن تدور)، وجلسات بسجل وتلميح "آخر مرة"، وموعد اختياري يسوي تنبيه ومهمة رئيسية، وقوالب (تمارين، قراءة، ماء، مذاكرة، سعرات، وقوالب المستخدم). |
 | **شاشة القفل** | عرض حي فيه جزء لكل مهمة رئيسية، والمهمة التالية، ونسبة الإنجاز. والويدجت: صغير، ومتوسط، ولشاشة القفل دائري ومستطيل وسطر. |
-| **الإعدادات** | المظهر (تلقائي / فاتح / داكن)، والأرقام غربية أو عربية هندية، وساعة بداية اليوم، وموقع الصلاة (GPS مرة وحدة، أو قائمة مدن سعودية، أو إحداثيات)، وصوت منبه مخصص، وخيارات العرض الحي، وتذكير الصباح، وخيارات المهمات متعددة الصلوات، والنسخ الاحتياطي والاسترجاع، وتذكير انتهاء التوقيع، وفحص المنبهات، وحذف كل البيانات. |
+| **الإعدادات** | المظهر (تلقائي / فاتح / داكن)، والأرقام غربية أو عربية هندية، وساعة بداية اليوم، وموقع الصلاة (GPS مرة وحدة، أو قائمة مدن سعودية، أو إحداثيات)، وصوت منبه مخصص، وخيارات العرض الحي، وتذكير الصباح، وخيارات عرض أوقات المهمة، والمؤثرات الصوتية، ومفاتيح الذكاء الاصطناعي، وقفل التطبيقات، والنسخ الاحتياطي والاسترجاع، وتذكير انتهاء التوقيع، وفحص المنبهات، وحذف كل البيانات. |
 
 الواجهة **عربية فقط** (بلهجة سعودية عامية)، ومن **اليمين لليسار**، واللغة المحلية `ar_SA`، والأسبوع يبدأ
 الأحد. وخانات الكتابة تقبل أي لغة.
@@ -544,13 +555,14 @@ whole history at once. Make sure that's what you want.
 | المنبهات | **AlarmKit** (iOS 26) |
 | الإشعارات | `UserNotifications` |
 | شاشة القفل | **ActivityKit** (العرض الحي) و**WidgetKit** (هدف إضافة منفصل) |
-| الأوامر | `AppIntents` (`LiveActivityIntent` لزر إيقاف المنبه) |
+| الأوامر | `AppIntents` (`LiveActivityIntent` لزر إيقاف المنبه، و`BlockStatusIntent` لقفل التطبيقات) |
+| الذكاء الاصطناعي | HTTPS من الجوال مباشرة للمزود المختار، والمفاتيح في Keychain |
 | الخلفية | تحديث خلفي بـ `BGTaskScheduler` |
 | الحساسات | CoreMotion (`CMPedometer` ومقياس التسارع) وCoreLocation (مرة وحدة) |
 | أوقات الصلاة | مكتبة `adhan-swift` 1.5: طريقة أم القرى، والعصر على المذهب الشافعي |
 | توليد المشروع | **XcodeGen** (`project.yml`). ملف `.xcodeproj` غير مرفوع. |
 | البناء المستمر | GitHub Actions على `macos-26` |
-| الاختبارات | XCTest، تقريباً ١٦٧ اختبار على حزمة `HabitCore` |
+| الاختبارات | XCTest، تقريباً ٢٥٠ اختبار على حزمة `HabitCore` |
 
 **أقل إصدار iOS:** 26.1 (لأن AlarmKit والواجهات المستخدمة تحتاج iOS 26). آيفون فقط، وبالوضع العمودي.
 
@@ -586,8 +598,8 @@ open Habits.xcodeproj      # اختر مخطط "Habits"، وحط فريقك وم
 ├── docs/design/layout-reference.png# مرجع التصميم: هيدر مقوس، شريط سفلي مقوس، زر رئيسية دائري
 ├── Packages/HabitCore/             # حزمة المنطق الصافي (بدون واجهة وبدون SwiftData) + كل الاختبارات
 │   ├── Sources/HabitCore/
-│   │   ├── Common/        DayKey، المظهر، الأرقام وتنسيقها، حساب انتهاء التوقيع
-│   │   ├── Tasks/         نوع المهمة، TaskSpec، تقدم اليوم
+│   │   ├── Common/        DayKey، المظهر، الأرقام وتنسيقها، حساب انتهاء التوقيع، ShuffleBag
+│   │   ├── Tasks/         نوع المهمة، TaskSpec، تقدم اليوم، CompoundRules، AppBlock
 │   │   ├── Recurrence/    أيام الأسبوع، التكرار
 │   │   ├── Streak/        محرك الستريك
 │   │   ├── Progress/      الخبرة، النقاط، المستويات، الألقاب، محطات الستريك
@@ -598,7 +610,8 @@ open Habits.xcodeproj      # اختر مخطط "Habits"، وحط فريقك وم
 │   │   ├── Home/          التحية، الصلاة الجاية، العد التنازلي، المهمة التالية
 │   │   ├── Prayer/        الصلوات، قبل/بعد، مزود الأوقات، AdhanPrayerTimes
 │   │   ├── Alarms/        AlarmRule، TimeSpec، مخطط المواعيد، التحديات، السلسلة والسجل
-│   │   ├── Pages/         مخطط القطع، الجلسات ومنطقها، تعديل الشجرة، القوالب
+│   │   ├── Pages/         مخطط القطع، الجلسات ومنطقها، تعديل الشجرة، القوالب، CalcEngine
+│   │   ├── AI/            المفاتيح، الطلبات لكل مزود، باني الصفحات، التغذية
 │   │   └── Backup/        مستند النسخة الاحتياطية بإصدار + ترميزه والتحقق منه
 │   └── Tests/HabitCoreTests/       ملف لكل مجال + TestSupport (أوقات صلاة ثابتة…)
 ├── App/                            # هدف تطبيق iOS
@@ -607,8 +620,8 @@ open Habits.xcodeproj      # اختر مخطط "Habits"، وحط فريقك وم
 │   ├── Persistence/                # نماذج SwiftData + ملفات *Actions (كل الكتابة)
 │   ├── Services/                   # جدولة المنبهات، الإشعارات، العرض الحي، AppDelegate، …
 │   ├── Design/                     # الصفحة والهيدر المقوس، الأشكال، المقاسات، الحركة، الشرائح، مفاتيح الإعدادات، appRoot
-│   ├── Features/                   # الرئيسية، المهمات، التنبيهات، التحديات، الصفحات، التقدم، الإعدادات
-│   └── Resources/                  # الترجمة (اللغة الأساسية عربي)، الأصول (١١ أيقونة)
+│   ├── Features/                   # الرئيسية، المهمات، التنبيهات، التحديات، قفل التطبيقات، الذكاء، الصفحات، التقدم، الإعدادات
+│   └── Resources/                  # الترجمة (اللغة الأساسية عربي)، الأصول (١١ أيقونة)، الأصوات
 ├── Shared/                         # ينبني داخل التطبيق والإضافة الاثنين
 │   ├── AppGroup.swift، Theme.swift، WidgetSnapshot.swift، TodayActivityAttributes.swift،
 │   └── AlarmMetadata.swift، ProgressVisuals.swift، SharedFormat.swift (+ الروابط)
@@ -642,7 +655,7 @@ open Habits.xcodeproj      # اختر مخطط "Habits"، وحط فريقك وم
 ٣. **الواجهات:** خفيفة، تقرأ وتشتق وتنادي الـ Actions.
 
 ### ٥.٢ يُشتق، ما يُخزّن
-الخبرة والنقاط والمستوى والستريك والأيام المكتملة والإحصائيات **ما تنحفظ أبداً**.
+الخبرة والنقاط والمستوى والستريك والأيام المكتملة والإحصائيات وهل المهمة الكبيرة خلصت **ما تنحفظ أبداً**.
 `ProgressSnapshot.make(...)` يحسبها من جديد من التاريخ كل مرة. والنتيجة:
 - إذا ألغيت إنجاز مهمة تنسحب خبرتها ونقاطها تلقائياً، فما ينقدر التلاعب بالمكافآت.
 - تعديل الماضي يظل متسق.
@@ -705,20 +718,27 @@ SwiftData ─► WidgetSnapshotBuilder ─► WidgetSnapshot.json (حاوية Ap
   `AppBlockView` طول ما `AppBlockRule.blockingIDs` (في HabitCore، صافية) ترجع مهمات. المخرج الوحيد من الشاشة
   هو إنك تعلّم المهمة منجزة. ومفتاح عام (`SettingsKey.appBlockEnabled`، مفعّل افتراضياً) يطفي كل شي.
   و`AppBlockGuideView` (في الإعدادات) يشرح خطوات الأتمتة.
+- **المهمات المركبة:** أي مهمة ممكن يكون فيها مهمات صغيرة (`parentID`) تتبع نوعها وجدولها. الكبيرة ما تنحفظ منجزة، تنحسب
+  خلصت لما تخلص كل صغيرات اليوم، والصغيرة تنحسب في نسبة اليوم بدالها. اقرأ "هل خلصت؟" عن طريق `DoneIndex`.
+- **أوقات التنبيه كمهمات صغيرة:** التنبيه يرن في كل `slot` (صلاة أو ساعة، ومنها `extraClockTimes`). مع `splitIntoParts`
+  ووقتين أو أكثر، تنعمل مهمة صغيرة لكل وقت، وإنجازها يسكّت رنّتها بس.
 
 ### ٦.٢ الستريك (`StreakEngine`)
 | حالة اليوم | التأثير |
 |---|---|
-| ١٠٠٪ من المهمات الرئيسية | الستريك **+١** وعداد الغياب يرجع صفر |
-| ١–٩٩٪ | الستريك **يثبت** وعداد الغياب يرجع صفر |
+| **٦٠٪ أو أكثر** من المهمات الرئيسية | الستريك **+١** وعداد الغياب يرجع صفر |
+| ١–٥٩٪ | الستريك **يثبت** وعداد الغياب يرجع صفر |
 | ٠٪ (وكان فيه مهمات) | عداد الغياب +١، وبعد **٣** أيام سماح متتالية الستريك **ينقص ١ عن كل يوم زيادة** (أقل شي صفر) |
 | ما فيه مهمات رئيسية | محايد |
-| اليوم الحالي | ينحسب بس إذا اكتمل، وما يعتبر غياب قبل ما يخلص |
+| اليوم الحالي | ينحسب أول ما يوصل ٦٠٪، وما يعتبر غياب قبل ما يخلص |
+
+**اليوم المكتمل** (مكافأة اليوم، الاحتفال، جوائز الأيام المثالية) لسا يحتاج **١٠٠٪**.
 
 **ما فيه تجميد ستريك ولا تخطي، وهذا مقصود.**
 
 ### ٦.٣ الخبرة والنقاط والمستويات (`ProgressRules`)
-- المهمة المنجزة: **١٠ خبرة، ١ نقطة**. اليوم المكتمل: **٢٠ خبرة، ٣ نقاط**.
+- المهمة المنجزة: **١٠ خبرة، ١ نقطة**. اليوم المكتمل: **٢٠ خبرة، ٣ نقاط**. (المهمة الصغيرة تنحسب مثل أي مهمة.)
+- المهمة الكبيرة لما تخلص: **١٥ خبرة ونقطة** فوق صغيراتها.
 - محطات أفضل ستريك: ٧ ← ٥٠ خبرة / ٥ نقاط، ١٤ ← ١٠٠/١٠، ٣٠ ← ٢٠٠/٢٠، ٦٠ ← ٣٠٠/٣٠، ١٠٠ ← ٥٠٠/٥٠،
   ٢٠٠ ← ٨٠٠/٨٠، ٣٦٥ ← ١٥٠٠/١٥٠.
 - الخبرة المطلوبة من مستوى L إلى L+1 = **١٠٠ + ٢٥ × (L − ١)**.
@@ -788,7 +808,7 @@ SwiftData ─► WidgetSnapshotBuilder ─► WidgetSnapshot.json (حاوية Ap
   `isMainTask` مفعّل يسوي مهمة رئيسية مرتبطة)، `pinnedToHome`، `anchorDay`.
 - **`Block` struct واحد مرن.** كل حقل له قيمة افتراضية في فك الترميز، فالصفحات القديمة دايماً تنفتح. أضف الحقول
   الجديدة بقيم افتراضية، وارفع `pageSchemaVersion` بس للتغييرات اللي تكسر التوافق.
-- **٢١ نوع قطعة:**
+- **٢٤ نوع قطعة:**
   - **تنسيق:** عنوان، نص، فاصل، مربع (يحتوي قطع ثانية)، صورة، رابط.
   - **إدخال:** مربع كتابة، رقم، جدول مجموعات، عداد، مربع اختيار، قائمة تحقق، اختيار، تقييم، تاريخ ووقت.
   - **وقت:** مؤقت (يرسل إشعار محلي لما يخلص)، ساعة إيقاف.
@@ -796,11 +816,13 @@ SwiftData ─► WidgetSnapshotBuilder ─► WidgetSnapshot.json (حاوية Ap
     `setsTotal`)، سجل.
   - **إجراء:** زر (`finishSession`، `completeTask`، `startTimer`، `openPage`، `openAlarm`،
     `addSecondaryTask`، `clearFields`).
+  - **ذكية:** مساعد ذكاء (`ai`)، حساب (`calc`)، بحث أكل (`nutrition`).
+- **باني الصفحات بالذكاء:** توصف الصفحة، تعاينها، تعدلها، وتحفظها. وقطعة الذكاء تقدر تقرأ بيانات الصفحة.
 - **`PageSession`** يحفظ القيم بمفتاح معرف القطعة. فيه تلميحات "آخر مرة"، والجلسة اللي ما انلمست ما تنحفظ،
   و**إنهاء الجلسة** يكمل المهمة الرئيسية المرتبطة بالصفحة لليوم.
 - للصفحة وضعين: **استخدام** (`PageUseView`) و**تعديل** (`PageEditView`). وعمليات الشجرة الصافية في
   `PageTree.swift`.
-- **القوالب:** تمارين (تدوير Full Body A/B/C)، وقراءة، وماء، ومذاكرة، وقوالب المستخدم.
+- **القوالب:** تمارين (تدوير Full Body A/B/C)، وقراءة، وماء، ومذاكرة، وسعرات، وقوالب المستخدم.
 
 ### ٦.١٠ الويدجت والعرض الحي
 - التطبيق يكتب `WidgetSnapshot` في حاوية App Group. و`AppGroup.identifier` يفضّل مفتاح `ALTAppGroups` في
@@ -817,7 +839,7 @@ SwiftData ─► WidgetSnapshotBuilder ─► WidgetSnapshot.json (حاوية Ap
 - فك الترميز يرفض الإصدارات الأحدث ويتأكد إن المعرفات ما تتكرر. والاسترجاع **يستبدل كل شي**.
 - **نسخ تلقائية أسبوعية** تنحفظ في `Documents/Backups` (`habits-backup-YYYY-MM-DD.json`). ينحفظ آخر ٤،
   وتظهر في تطبيق الملفات.
-- ملف صوت المنبه المخصص ما يدخل في النسخة.
+- ملف صوت المنبه المخصص ومفاتيح الذكاء الاصطناعي ما تدخل في النسخة.
 
 ### ٦.١٢ أ المؤثرات الصوتية
 أربع لحظات لها أصوات: إنجاز مهمة، إنجاز/مستوى جديد، اكتمال اليوم، وشراء من المتجر (`SoundEvent`). كل لحظة لها ٤
@@ -832,7 +854,7 @@ SwiftData ─► WidgetSnapshotBuilder ─► WidgetSnapshot.json (حاوية Ap
 كلها في `SettingsKey` (`App/Design/AppRoot.swift`، وفيه امتداد في `BackupService.swift`): المظهر، ونمط
 الأرقام، وساعة بداية اليوم، وموقع الصلاة، وعناصر المتجر المجهزة، وخيارات العرض الحي، وتذكير الصباح، وصوت المنبه
 (ملف صوتي مستورد يتحول لـ `.caf` في `Library/Sounds`، أقصاه ٢٩ ثانية)، و`taskShowAllTimes`،
-و`taskFollowsNextRing`، والنسخ التلقائي، ووقت آخر نسخة، وتذكير التوقيع.
+و`taskFollowsNextRing`، والنسخ التلقائي، ووقت آخر نسخة، وتذكير التوقيع، والمؤثرات الصوتية، وقفل التطبيقات.
 
 ## ٧. نظام التصميم
 - **الشكل:** أبيض ودرجات أخضر (أسود وأخضر في الوضع الداكن)، و**هيدر مقوس**، و**شريط سفلي مقوس** فيه زر
