@@ -21,7 +21,7 @@ final class WalkTests: XCTestCase {
     }
     func button(_ label: String) -> XCUIElement { app.buttons[label].firstMatch }
 
-    func testTour() {
+    func testATour() {
         app.launch()
         snap("hello"); hit(app.buttons["tour.next"])
         snap("tasksTab"); hit(button("المهمات"))
@@ -78,11 +78,15 @@ final class WalkTests: XCTestCase {
         for _ in 0..<2 { let allow = board.alerts.buttons.element(boundBy: 1); if allow.waitForExistence(timeout: 4) { allow.tap() } }
         snap("alarmsList"); app.swipeUp(); snap("alarmsList2")
         hit(button("المهمات")); app.swipeUp(); snap("tasksList")
-        hit(button("تصفية")); snap("filterSheet"); hit(button("تصنيف جديد")); Thread.sleep(forTimeInterval: 1)
+        hit(button("تصفية")); snap("filterSheet"); print("FRAME", button("تصنيف جديد").frame, app.buttons.matching(identifier: "تصنيف جديد").count)
+        hit(button("تصنيف جديد")); snap("afterTap")
+        if !button("دراسية").exists { button("تصنيف جديد").tap(); snap("afterTap2") }
+        if !button("دراسية").exists { app.swipeUp(); snap("large"); button("تصنيف جديد").tap(); snap("afterTap3") }
         hit(button("دراسية")); snap("newCategory"); hit(button("حفظ")); snap("filterSheet2")
         let cat = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "دراسية")).firstMatch
         hit(cat); snap("filtered")
-        hit(button("الإعدادات")); Thread.sleep(forTimeInterval: 1); app.swipeUp(); snap("quiet")
+        if button("تم").exists { hit(button("تم")); Thread.sleep(forTimeInterval: 1) }
+        hit(button("الإعدادات")); Thread.sleep(forTimeInterval: 1); snap("quiet0"); app.swipeUp(); snap("quiet")
         hit(app.switches["عدم الإزعاج"].firstMatch, 0.08); snap("quietOn")
         hit(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "أوقات تلقائية")).firstMatch); hit(button("أضف وقت")); snap("window")
     }

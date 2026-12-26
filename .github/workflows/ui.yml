@@ -12,7 +12,7 @@ jobs:
           brew install xcodegen; xcodegen generate
           xcodebuild -version; xcrun simctl list runtimes; xcrun simctl list devices available | grep -E 'iPhone|--'
           DEV=$(xcrun simctl list devices available | grep -oE 'iPhone 1[67] Pro \([0-9A-F-]{36}\)' | tail -1 | grep -oE '[0-9A-F-]{36}')
-          xcodebuild test -project Habits.xcodeproj -scheme UI -destination "id=$DEV" -derivedDataPath build -resultBundlePath R.xcresult -parallel-testing-enabled NO CODE_SIGN_IDENTITY=- 2>&1 | grep -E "error:|failed|passed|warning: unre|Executed|BUILD" | tee log.txt || true
+          xcodebuild test -project Habits.xcodeproj -scheme UI -destination "id=$DEV" -derivedDataPath build -resultBundlePath R.xcresult -parallel-testing-enabled NO CODE_SIGN_IDENTITY=- 2>&1 | grep -E "error:|FRAME|failed|passed|warning: unre|Executed|BUILD" | tee log.txt || true
           xcrun xcresulttool export attachments --path R.xcresult --output-path shots || true
           mkdir -p out; cp log.txt out/
           python3 - <<'P'
