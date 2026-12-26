@@ -29,6 +29,10 @@ final class AlarmRecord {
     var extraClockTimesData: Data? = nil
     /// Main-task alarm with several times: each time is a small task of the linked task.
     var splitIntoParts: Bool = false
+    /// JSON of `[String: SlotCustom]`: the owner's choices for each time (nil = none).
+    var slotCustomData: Data? = nil
+    /// The small task this alarm belongs to. Such an alarm is made by `AlarmActions.syncPartAlarms`, never edited.
+    var partTaskID: UUID? = nil
 
     init(rule: AlarmRule, createdAt: Date = Date()) {
         self.id = rule.id
@@ -47,10 +51,26 @@ final class AlarmRecord {
         self.destinationData = rule.stopDestination.flatMap { try? JSONEncoder().encode($0) }
         self.extraClockTimesData = rule.extraClockTimes.isEmpty ? nil : (try? JSONEncoder().encode(rule.extraClockTimes))
         self.splitIntoParts = rule.splitIntoParts
+        self.slotCustomData = Self.encoded(rule.slotCustom)
+        self.partTaskID = rule.partTaskID
     }
 }
 
 extension AlarmRecord {
+    /// Sorted keys, so the same choices always give the same data (the fingerprint uses it).
+    static func encoded(_ custom: [String: SlotCustom]) -> Data? {
+        guard !custom.isEmpty else { return nil }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return try? encoder.encode(custom)
+    }
+
+    static func decoded(_ data: Data?) -> [String: SlotCustom] {
+        data.flatMap { try? JSONDecoder().decode([String: SlotCustom].self, from: $0) } ?? [:]
+    }
+
+    var slotCustom: [String: SlotCustom] { Self.decoded(slotCustomData) }
+
     var repetition: Repetition {
         get { (try? JSONDecoder().decode(Repetition.self, from: repetitionData)) ?? .daily }
         set { repetitionData = (try? JSONEncoder().encode(newValue)) ?? repetitionData }
@@ -91,7 +111,8 @@ extension AlarmRecord {
             id: id, title: title, note: note, isEnabled: isEnabled, repetition: repetition, time: time,
             isMainTask: isMainTask, linkedPageID: linkedPageID, extraPrayers: extraPrayers, endDay: endDay,
             delivery: delivery, challenge: challenge, stopDestination: stopDestination,
-            extraClockTimes: extraClockTimes, splitIntoParts: splitIntoParts
+            extraClockTimes: extraClockTimes, splitIntoParts: splitIntoParts,
+            slotCustom: slotCustom, partTaskID: partTaskID
         )
     }
 
@@ -110,10 +131,12 @@ extension AlarmRecord {
         destinationData = rule.stopDestination.flatMap { try? JSONEncoder().encode($0) }
         extraClockTimesData = rule.extraClockTimes.isEmpty ? nil : (try? JSONEncoder().encode(rule.extraClockTimes))
         splitIntoParts = rule.splitIntoParts
+        slotCustomData = Self.encoded(rule.slotCustom)
+        partTaskID = rule.partTaskID
     }
 
     /// Changes whenever anything that affects notifications changes.
     var fingerprint: String {
-        "\(id.uuidString)|\(title)|\(note)|\(isEnabled)|\(isMainTask)|\(linkedPageID?.uuidString ?? "")|\(repetitionData.base64EncodedString())|\(timeData.base64EncodedString())|\(extraPrayersData?.base64EncodedString() ?? "")|\(endDayISO ?? "")|\(deliveryRaw ?? "")|\(challengeData?.base64EncodedString() ?? "")|\(destinationData?.base64EncodedString() ?? "")|\(extraClockTimesData?.base64EncodedString() ?? "")|\(splitIntoParts)"
+        "\(id.uuidString)|\(title)|\(note)|\(isEnabled)|\(isMainTask)|\(linkedPageID?.uuidString ?? "")|\(repetitionData.base64EncodedString())|\(timeData.base64EncodedString())|\(extraPrayersData?.base64EncodedString() ?? "")|\(endDayISO ?? "")|\(deliveryRaw ?? "")|\(challengeData?.base64EncodedString() ?? "")|\(destinationData?.base64EncodedString() ?? "")|\(extraClockTimesData?.base64EncodedString() ?? "")|\(splitIntoParts)|\(slotCustomData?.base64EncodedString() ?? "")|\(partTaskID?.uuidString ?? "")"
     }
 }

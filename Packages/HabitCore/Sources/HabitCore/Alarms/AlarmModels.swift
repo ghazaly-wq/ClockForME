@@ -78,6 +78,10 @@ public struct AlarmRule: Codable, Equatable, Identifiable, Sendable {
     /// Main-task alarm with several times: each time (each prayer or clock time) is a small task inside the
     /// linked task, so the task is done when all of them are, and each ring is skipped once its own part is done.
     public var splitIntoParts: Bool
+    /// With `splitIntoParts`: the owner's choices for each time, by `AlarmSlot.key`.
+    public var slotCustom: [String: SlotCustom]
+    /// Set on the alarm of one small task (it is made from `SlotCustom`, never edited directly).
+    public var partTaskID: UUID?
 
     public init(
         id: UUID = UUID(),
@@ -94,7 +98,9 @@ public struct AlarmRule: Codable, Equatable, Identifiable, Sendable {
         challenge: AlarmChallenge? = nil,
         stopDestination: StopDestination? = nil,
         extraClockTimes: [ClockTime] = [],
-        splitIntoParts: Bool = false
+        splitIntoParts: Bool = false,
+        slotCustom: [String: SlotCustom] = [:],
+        partTaskID: UUID? = nil
     ) {
         self.id = id
         self.title = title
@@ -111,6 +117,16 @@ public struct AlarmRule: Codable, Equatable, Identifiable, Sendable {
         self.stopDestination = stopDestination
         self.extraClockTimes = extraClockTimes
         self.splitIntoParts = splitIntoParts
+        self.slotCustom = slotCustom
+        self.partTaskID = partTaskID
+    }
+
+    /// Belongs to a task, so stopping it opens the Tasks page.
+    public var opensTasks: Bool { isMainTask || partTaskID != nil }
+
+    /// The choices that apply to a slot (none unless each time is a small task).
+    public func custom(of slot: AlarmSlot) -> SlotCustom? {
+        splitIntoParts && slots.count > 1 ? slotCustom[slot.key] : nil
     }
 
     /// A ringing alarm that must be stopped with a challenge (a notification can't ask for one).
@@ -166,7 +182,7 @@ public struct AlarmRule: Codable, Equatable, Identifiable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id, title, note, isEnabled, repetition, time, isMainTask, linkedPageID, extraPrayers, endDay, delivery, challenge, stopDestination
-        case extraClockTimes, splitIntoParts
+        case extraClockTimes, splitIntoParts, slotCustom, partTaskID
     }
 
     public init(from decoder: Decoder) throws {
@@ -186,5 +202,7 @@ public struct AlarmRule: Codable, Equatable, Identifiable, Sendable {
         stopDestination = try c.decodeIfPresent(StopDestination.self, forKey: .stopDestination)
         extraClockTimes = try c.decodeIfPresent([ClockTime].self, forKey: .extraClockTimes) ?? []
         splitIntoParts = try c.decodeIfPresent(Bool.self, forKey: .splitIntoParts) ?? false
+        slotCustom = try c.decodeIfPresent([String: SlotCustom].self, forKey: .slotCustom) ?? [:]
+        partTaskID = try c.decodeIfPresent(UUID.self, forKey: .partTaskID)
     }
 }

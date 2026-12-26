@@ -308,14 +308,14 @@ enum AlarmScheduler {
             countdownDuration: noSnooze ? nil : Alarm.CountdownDuration(preAlert: nil, postAlert: snoozeSeconds),
             schedule: .fixed(fireDate),
             attributes: attributes,
-            stopIntent: OpenHabitsIntent(showTasks: rule.isMainTask, pageID: rule.linkedPageID?.uuidString ?? ""),
+            stopIntent: OpenHabitsIntent(showTasks: rule.opensTasks, pageID: rule.linkedPageID?.uuidString ?? ""),
             secondaryIntent: nil,
             sound: AlarmSoundStore.alertSound
         )
     }
 
     private static func fingerprint(of rule: AlarmRule) -> String {
-        "\(rule.title)|\(rule.isMainTask)|\(rule.linkedPageID?.uuidString ?? "")|\(AlarmSoundStore.selectedName)|\(rule.stopOverrideFingerprint)"
+        "\(rule.title)|\(rule.opensTasks)|\(rule.linkedPageID?.uuidString ?? "")|\(AlarmSoundStore.selectedName)|\(rule.stopOverrideFingerprint)"
     }
 
     /// The same alarm moment + same text always gives the same id, so re-planning is a cheap diff.

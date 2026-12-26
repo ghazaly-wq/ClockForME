@@ -42,8 +42,31 @@ public enum NotificationPlanner {
         slotFires(of: alarm, on: day, provider: provider, calendar: calendar).map(\.date)
     }
 
+    /// Every moment the alarm's task is due on `day`, earliest first: like `fireDates`, but including the small tasks
+    /// that have an alarm of their own (at their own time) or none.
+    public static func dueTimes(
+        of alarm: AlarmRule, on day: DayKey, provider: PrayerTimeProviding?, calendar: Calendar
+    ) -> [Date] {
+        allSlotTimes(of: alarm, on: day, provider: provider, calendar: calendar).map { item in
+            guard let own = alarm.custom(of: item.slot)?.time else { return item.date }
+            let probe = AlarmRule(title: "", repetition: alarm.repetition, time: own)
+            return fireDate(of: probe, on: day, provider: provider, calendar: calendar) ?? item.date
+        }.sorted()
+    }
+
     /// Like `fireDates`, with the slot (prayer or clock time) each moment belongs to. Earliest first.
     public static func slotFires(
+        of alarm: AlarmRule,
+        on day: DayKey,
+        provider: PrayerTimeProviding?,
+        calendar: Calendar
+    ) -> [(slot: AlarmSlot, date: Date)] {
+        // A small task with its own alarm (or none) isn't rung by the big task's alarm.
+        allSlotTimes(of: alarm, on: day, provider: provider, calendar: calendar)
+            .filter { alarm.custom(of: $0.slot)?.leavesParent != true }
+    }
+
+    private static func allSlotTimes(
         of alarm: AlarmRule,
         on day: DayKey,
         provider: PrayerTimeProviding?,

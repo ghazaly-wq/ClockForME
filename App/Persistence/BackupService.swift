@@ -35,7 +35,8 @@ extension BackupTask {
             endDayISO: t.endDayISO, notes: t.notes, createdAt: t.createdAt, sortOrder: t.sortOrder, alarmID: t.alarmID,
             timeData: t.timeData, pageID: t.pageID, routineEndISO: t.routineEndISO, extraPrayersData: t.extraPrayersData,
             blocksApps: t.blocksApps ? true : nil, parentID: t.parentID,
-            extraClockTimesData: t.extraClockTimesData, slotKey: t.slotKey, categoryID: t.categoryID
+            extraClockTimesData: t.extraClockTimesData, slotKey: t.slotKey, categoryID: t.categoryID,
+            customData: t.customData, slotCustomData: t.slotCustomData
         )
     }
 
@@ -57,6 +58,8 @@ extension BackupTask {
         record.extraClockTimesData = extraClockTimesData
         record.slotKey = slotKey
         record.categoryID = categoryID
+        record.customData = customData
+        record.slotCustomData = slotCustomData
         return record
     }
 }
@@ -94,7 +97,8 @@ enum BackupService {
                 timeData: a.timeData, isMainTask: a.isMainTask, createdAt: a.createdAt, linkedPageID: a.linkedPageID,
                 extraPrayersData: a.extraPrayersData, endDayISO: a.endDayISO, deliveryRaw: a.deliveryRaw,
                 challengeData: a.challengeData, destinationData: a.destinationData,
-                extraClockTimesData: a.extraClockTimesData, splitIntoParts: a.splitIntoParts ? true : nil
+                extraClockTimesData: a.extraClockTimesData, splitIntoParts: a.splitIntoParts ? true : nil,
+                slotCustomData: a.slotCustomData, partTaskID: a.partTaskID
             )
         }
         let pages = try context.fetch(FetchDescriptor<PageRecord>()).map { (p: PageRecord) -> BackupPage in
@@ -160,6 +164,8 @@ enum BackupService {
             record.destinationData = a.destinationData
             record.extraClockTimesData = a.extraClockTimesData
             record.splitIntoParts = a.splitIntoParts ?? false
+            record.slotCustomData = a.slotCustomData
+            record.partTaskID = a.partTaskID
             context.insert(record)
         }
         for p in document.pages {

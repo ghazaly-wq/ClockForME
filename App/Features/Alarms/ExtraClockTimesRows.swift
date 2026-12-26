@@ -65,18 +65,23 @@ struct ExtraClockTimesRows: View {
 /// "كل وقت مهمة صغيرة": for a main-task alarm with several times (prayers or clock times).
 struct PartsSwitchSection: View {
     @Binding var isOn: Bool
-    /// How many times a day the alarm rings (the switch shows only from 2).
-    let slotCount: Int
+    /// The alarm as it is being edited (the switch shows only when it rings at two times or more).
+    let rule: AlarmRule
+    /// The owner's choices for each time.
+    @Binding var customs: [String: SlotCustom]
 
     var body: some View {
-        if slotCount > 1 {
+        if rule.slots.count > 1 {
             Section {
-                Toggle("كل وقت مهمة صغيرة", isOn: $isOn)
+                Toggle("كل وقت مهمة صغيرة", isOn: $isOn.animation())
+                if isOn { SmallTaskRows(rule: rule, customs: $customs) }
             } footer: {
                 Text(isOn
-                     ? "كل صلاة (أو وقت) تصير مهمة صغيرة داخل المهمة. إذا خلّصت وحدة، ما يرن تنبيهها، والباقي يرن عادي. المهمة تخلص لما تخلص كلها."
+                     ? "كل صلاة (أو وقت) تصير مهمة صغيرة داخل المهمة. إذا خلّصت وحدة، ما يرن تنبيهها، والباقي يرن عادي. المهمة تخلص لما تخلص كلها. اضغط على أي وحدة عشان تخصصها."
                      : "مطفي: المهمة وحدة، وإذا خلّصتها ما يرن التنبيه في باقي الأوقات ذاك اليوم.")
             }
+            // Changing one clock time keeps what was chosen for it.
+            .onChange(of: rule.slots) { old, new in customs = SlotCustom.moved(customs, from: old, to: new) }
         }
     }
 }

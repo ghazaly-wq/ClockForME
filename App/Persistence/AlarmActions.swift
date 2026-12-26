@@ -42,10 +42,7 @@ enum AlarmActions {
             let order = (tasks.map(\.sortOrder).max() ?? -1) + 1
             let task = TaskRecord(title: alarm.title, kind: .main, repetition: repetition, startDay: start, sortOrder: order)
             task.alarmID = alarm.id
-            task.time = alarm.time
-            task.extraPrayers = alarm.extraPrayers
-            task.extraClockTimes = alarm.extraClockTimes
-            task.routineEnd = alarm.endDay
+            task.copyTimes(from: alarm.rule)
             task.categoryID = categoryID
             context.insert(task)
             syncSlotParts(of: task, rule: alarm.rule, tasks: tasks, completions: completions, context: context, today: today)
@@ -60,10 +57,7 @@ enum AlarmActions {
             linked.alarmID = nil
             let task = TaskRecord(title: alarm.title, kind: .main, repetition: repetition, startDay: start, notes: linked.notes, sortOrder: linked.sortOrder)
             task.alarmID = alarm.id
-            task.time = alarm.time
-            task.extraPrayers = alarm.extraPrayers
-            task.extraClockTimes = alarm.extraClockTimes
-            task.routineEnd = alarm.endDay
+            task.copyTimes(from: alarm.rule)
             task.categoryID = categoryID
             context.insert(task)
             // The old task keeps its past; its per-time small tasks stop with it, the new task gets fresh ones.
@@ -71,10 +65,7 @@ enum AlarmActions {
             syncSlotParts(of: task, rule: alarm.rule, tasks: tasks, completions: completions, context: context, today: today)
         } else {
             linked.title = alarm.title
-            linked.time = alarm.time
-            linked.extraPrayers = alarm.extraPrayers
-            linked.extraClockTimes = alarm.extraClockTimes
-            linked.routineEnd = alarm.endDay
+            linked.copyTimes(from: alarm.rule)
             linked.categoryID = categoryID
             linked.kind = .main
             linked.repetition = repetition
@@ -117,8 +108,9 @@ enum AlarmActions {
                 part.slotKey = slot.key
                 context.insert(part)
             }
-            part.title = slotTitle(slot, rule: rule)
-            part.time = rule.time(of: slot)
+            let custom = rule.custom(of: slot)?.cleaned
+            part.title = custom?.title ?? slotTitle(slot, rule: rule)
+            part.time = custom?.time ?? rule.time(of: slot)
             part.kind = task.kind
             part.repetition = task.repetition
             part.sortOrder = order
@@ -132,6 +124,86 @@ enum AlarmActions {
                 context.delete(part)
             }
         }
+        syncPartAlarms(context: context)
+    }
+
+    /// Gives every small task that has choices of its own its alarm, and removes the alarms no small task needs any
+    /// more. Reads everything fresh and can run any number of times; every save, delete and undo ends here.
+    static func syncPartAlarms(context: ModelContext) {
+        guard let allTasks = try? context.fetch(FetchDescriptor<TaskRecord>()),
+              let allAlarms = try? context.fetch(FetchDescriptor<AlarmRecord>()) else { return }
+        let tasks = allTasks.filter { !$0.isDeleted }
+        let alarms = allAlarms.filter { !$0.isDeleted }
+        let own = Dictionary(
+            alarms.compactMap { alarm in alarm.partTaskID.map { ($0, alarm) } }, uniquingKeysWith: { first, _ in first }
+        )
+        let main = alarms.filter { $0.partTaskID == nil }
+        guard !own.isEmpty || main.contains(where: { $0.slotCustomData != nil }) || tasks.contains(where: { $0.customData != nil })
+        else { return }
+
+        let pages = (try? context.fetch(FetchDescriptor<PageRecord>())) ?? []
+        var needed = Set<UUID>()
+        var attached = Set<UUID>()
+        for task in tasks where task.parentID == nil && task.endDay == nil {
+            let base = main.first { $0.id == task.alarmID } ?? main.first { $0.linkedPageID != nil && $0.linkedPageID == task.pageID }
+            if let base {
+                attached.insert(base.id)
+                // Comes back after an undo (see the end of this function).
+                if let page = pages.first(where: { $0.id == base.linkedPageID && !$0.isTemplate }) {
+                    base.splitIntoParts = page.definition.isMainTask && page.definition.schedule?.splitIntoParts == true
+                }
+            }
+            let rule = base?.rule
+            let slots = Dictionary((rule?.slots ?? []).map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
+            for part in tasks.parts(of: task) where part.endDay == nil {
+                let slot = part.slotKey.flatMap { slots[$0] }
+                let custom = part.slotKey == nil ? part.custom : slot.flatMap { rule?.custom(of: $0) } ?? SlotCustom()
+                let existing = own[part.id]
+                var enabled = rule?.isEnabled ?? existing?.isEnabled ?? true
+                // A one-time alarm switches itself off after its last ring; a later small task must still ring.
+                if case .once? = task.repetition, existing?.isEnabled == true { enabled = true }
+                let wanted = task.repetition.flatMap { repetition in
+                    custom.alarmRule(
+                        id: existing?.id ?? UUID(), partID: part.id, title: task.title + ": " + part.title,
+                        repetition: repetition, endDay: task.routineEnd, isEnabled: enabled, parent: rule,
+                        slotTime: slot.flatMap { rule?.time(of: $0) }
+                    )
+                }
+                if part.slotKey == nil, part.time != wanted?.time { part.time = wanted?.time }
+                part.blocksApps = wanted != nil && custom.blocksApps
+                part.alarmID = wanted?.id
+                guard let wanted else { continue }
+                needed.insert(part.id)
+                if let existing { existing.apply(wanted) } else { context.insert(AlarmRecord(rule: wanted)) }
+            }
+        }
+        for (partID, alarm) in own where !needed.contains(partID) {
+            AlarmScheduler.cancelAll(forRule: alarm.id)
+            context.delete(alarm)
+        }
+        // An alarm whose task is gone has no small tasks to leave a time to, so it rings at all of its times.
+        for alarm in main where alarm.splitIntoParts && !attached.contains(alarm.id) { alarm.splitIntoParts = false }
+        try? context.save()
+    }
+
+    /// Switches an alarm, with the alarms of its small tasks.
+    static func setEnabled(_ enabled: Bool, alarm: AlarmRecord, alarms: [AlarmRecord], tasks: [TaskRecord], context: ModelContext) {
+        let group = [alarm] + partAlarms(of: alarm, alarms: alarms, tasks: tasks)
+        for item in group {
+            item.isEnabled = enabled
+            if !enabled { AlarmScheduler.cancelAll(forRule: item.id) }
+        }
+        try? context.save()
+    }
+
+    /// The alarms of the small tasks of the task (or page) `alarm` belongs to, earliest small task first.
+    static func partAlarms(of alarm: AlarmRecord, alarms: [AlarmRecord], tasks: [TaskRecord]) -> [AlarmRecord] {
+        guard alarm.partTaskID == nil else { return [] }
+        let owners = tasks.filter {
+            $0.parentID == nil && $0.endDay == nil
+                && ($0.alarmID == alarm.id || (alarm.linkedPageID != nil && $0.pageID == alarm.linkedPageID))
+        }
+        return owners.flatMap { tasks.parts(of: $0) }.compactMap { part in alarms.first { $0.partTaskID == part.id } }
     }
 
     /// "الفجر" for a prayer time, "7:30 ص" for a clock time.
@@ -184,13 +256,15 @@ enum AlarmActions {
         context: ModelContext,
         today: DayKey
     ) -> DeletedAlarmSnapshot {
+        // Taken first: deleting the task below already changes the alarm.
+        let rule = alarm.rule
         var undos: [DeleteUndo] = []
         var ids: [UUID] = []
         for task in tasks where task.alarmID == alarm.id && task.endDay == nil {
             ids.append(task.id)
             undos.append(TaskActions.delete(task, completions: completions, context: context, today: today))
         }
-        let snapshot = DeletedAlarmSnapshot(rule: alarm.rule, createdAt: alarm.createdAt, taskUndos: undos, taskIDs: ids)
+        let snapshot = DeletedAlarmSnapshot(rule: rule, createdAt: alarm.createdAt, taskUndos: undos, taskIDs: ids)
         AlarmScheduler.cancelAll(forRule: alarm.id)
         context.delete(alarm)
         try? context.save()
@@ -203,6 +277,7 @@ enum AlarmActions {
         let tasks = (try? context.fetch(FetchDescriptor<TaskRecord>())) ?? []
         for task in tasks where snapshot.taskIDs.contains(task.id) { task.alarmID = snapshot.rule.id }
         try? context.save()
+        syncPartAlarms(context: context)
     }
 
     // MARK: - Deleting a task that came from an alarm
@@ -236,6 +311,7 @@ enum AlarmActions {
             for task in tasks where alarm.taskIDs.contains(task.id) { task.alarmID = alarm.rule.id }
         }
         try? context.save()
+        syncPartAlarms(context: context)
     }
 
     // MARK: - From the notification button
@@ -250,7 +326,7 @@ enum AlarmActions {
         let completions = (try? context.fetch(FetchDescriptor<CompletionRecord>())) ?? []
         let index = DoneIndex(tasks: tasks, completions: completions, calendar: calendar)
         let doneToday = index.byDay[today] ?? []
-        for task in tasks where task.alarmID == alarmID && task.kind == .main && task.spec.isScheduled(on: today, calendar: calendar) {
+        for task in tasks where task.alarmID == alarmID && (task.kind == .main || task.parentID != nil) && task.spec.isScheduled(on: today, calendar: calendar) {
             // A big task is finished by finishing its small tasks.
             let parts = index.parts(of: task, on: today)
             for target in (parts.isEmpty ? [task] : parts) where !doneToday.contains(target.id) {
@@ -271,7 +347,7 @@ enum AlarmActions {
             if let alarmID = task.alarmID {
                 alarm = alarms.first { $0.id == alarmID }
             } else if let pageID = task.pageID {
-                alarm = alarms.first { $0.linkedPageID == pageID }
+                alarm = alarms.first { $0.linkedPageID == pageID && $0.partTaskID == nil }
             } else {
                 alarm = nil
             }
@@ -288,6 +364,11 @@ enum AlarmActions {
                 task.extraClockTimes = alarm.extraClockTimes
                 changed = true
             }
+            let choices = alarm.splitIntoParts ? alarm.slotCustomData : nil
+            if task.parentID == nil, task.slotCustomData != choices, task.time == alarm.time {
+                task.slotCustomData = choices
+                changed = true
+            }
         }
         if changed { try? context.save() }
     }
@@ -302,8 +383,10 @@ enum AlarmActions {
         var changed = false
         for alarm in alarms where alarm.isEnabled {
             guard case .once(let day) = alarm.repetition,
-                  let fire = NotificationPlanner.fireDate(of: alarm.rule, on: day, provider: provider, calendar: calendar),
-                  fire <= now else { continue }
+                  // After its last ring of the day: an alarm can have several times.
+                  let last = NotificationPlanner.fireDates(of: alarm.rule, on: day, provider: provider, calendar: calendar).last
+                    ?? day.adding(days: 1, calendar: calendar)?.startDate(calendar: calendar, dayStartHour: 0),
+                  last <= now else { continue }
             alarm.isEnabled = false
             changed = true
         }
@@ -329,10 +412,10 @@ enum AlarmActions {
         alarms: [AlarmRecord], tasks: [TaskRecord], completions: [CompletionRecord]
     ) -> Set<String> {
         var alarmsOfTask: [UUID: [UUID]] = [:]
-        for task in tasks where task.kind == .main {
+        for task in tasks where task.kind == .main || task.parentID != nil {
             var ids: [UUID] = []
             if let alarmID = task.alarmID { ids.append(alarmID) }
-            if let pageID = task.pageID { ids += alarms.filter { $0.linkedPageID == pageID }.map(\.id) }
+            if let pageID = task.pageID { ids += alarms.filter { $0.linkedPageID == pageID && $0.partTaskID == nil }.map(\.id) }
             if !ids.isEmpty { alarmsOfTask[task.id] = ids }
         }
         // A big task counts as done on a day when all its small tasks are.

@@ -2,17 +2,32 @@ import Foundation
 import HabitCore
 
 extension TaskRecord {
+    var custom: SlotCustom {
+        get { customData.flatMap { try? JSONDecoder().decode(SlotCustom.self, from: $0) } ?? SlotCustom() }
+        set { customData = newValue.isDefault ? nil : try? JSONEncoder().encode(newValue.cleaned) }
+    }
+
+    /// Takes the times of the alarm it belongs to.
+    func copyTimes(from rule: AlarmRule) {
+        time = rule.time
+        extraPrayers = rule.extraPrayers
+        extraClockTimes = rule.time.isPrayerBased ? [] : rule.extraClockTimes
+        slotCustomData = rule.splitIntoParts ? AlarmRecord.encoded(rule.slotCustom) : nil
+        routineEnd = rule.endDay
+    }
+
     /// The task's time as an alarm rule, so the same planner resolves it (several prayers included).
     var timeRule: AlarmRule? {
         guard let time else { return nil }
-        return AlarmRule(title: "", repetition: .daily, time: time, extraPrayers: extraPrayers, extraClockTimes: extraClockTimes)
+        return AlarmRule(title: "", repetition: .daily, time: time, extraPrayers: extraPrayers, extraClockTimes: extraClockTimes,
+                         splitIntoParts: slotCustomData != nil, slotCustom: AlarmRecord.decoded(slotCustomData))
     }
 
     /// Every moment this task is due on `day`, sorted: one for a plain time, several when its alarm
     /// follows several prayers. Prayer-based times need a provider; without one the result is empty.
     func dueDates(on day: DayKey, provider: PrayerTimeProviding?, calendar: Calendar) -> [Date] {
         guard let rule = timeRule else { return [] }
-        return NotificationPlanner.fireDates(of: rule, on: day, provider: provider, calendar: calendar).sorted()
+        return NotificationPlanner.dueTimes(of: rule, on: day, provider: provider, calendar: calendar)
     }
 
     /// The moment this task is due on `day` (tasks made from an alarm carry its time), if it has one.

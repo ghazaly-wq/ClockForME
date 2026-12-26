@@ -328,19 +328,22 @@ public struct PageSchedule: Codable, Equatable, Sendable {
     public var extraClockTimes: [ClockTime]
     /// Each time is a small task of the linked task (same as `AlarmRule.splitIntoParts`).
     public var splitIntoParts: Bool
+    /// The owner's choices for each time (same as `AlarmRule.slotCustom`).
+    public var slotCustom: [String: SlotCustom]
 
     public init(
         repetition: Repetition, time: TimeSpec, extraPrayers: [Prayer] = [], endDay: DayKey? = nil,
         delivery: AlarmDelivery = .alarm, challenge: AlarmChallenge? = nil, stopDestination: StopDestination? = nil,
-        extraClockTimes: [ClockTime] = [], splitIntoParts: Bool = false
+        extraClockTimes: [ClockTime] = [], splitIntoParts: Bool = false, slotCustom: [String: SlotCustom] = [:]
     ) {
         self.repetition = repetition; self.time = time; self.extraPrayers = extraPrayers; self.endDay = endDay
         self.delivery = delivery; self.challenge = challenge; self.stopDestination = stopDestination
         self.extraClockTimes = extraClockTimes; self.splitIntoParts = splitIntoParts
+        self.slotCustom = slotCustom
     }
 
     private enum CodingKeys: String, CodingKey {
-        case repetition, time, extraPrayers, endDay, delivery, challenge, stopDestination, extraClockTimes, splitIntoParts
+        case repetition, time, extraPrayers, endDay, delivery, challenge, stopDestination, extraClockTimes, splitIntoParts, slotCustom
     }
 
     public init(from decoder: Decoder) throws {
@@ -354,6 +357,7 @@ public struct PageSchedule: Codable, Equatable, Sendable {
         stopDestination = try c.decodeIfPresent(StopDestination.self, forKey: .stopDestination)
         extraClockTimes = try c.decodeIfPresent([ClockTime].self, forKey: .extraClockTimes) ?? []
         splitIntoParts = try c.decodeIfPresent(Bool.self, forKey: .splitIntoParts) ?? false
+        slotCustom = try c.decodeIfPresent([String: SlotCustom].self, forKey: .slotCustom) ?? [:]
     }
 }
 

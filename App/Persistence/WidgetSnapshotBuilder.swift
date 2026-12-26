@@ -69,8 +69,9 @@ enum WidgetSnapshotBuilder {
             guard let day = today.adding(days: offset, calendar: calendar) else { continue }
             for alarm in alarms where alarm.isEnabled {
                 let rule = alarm.rule
-                guard let fire = NotificationPlanner.fireDate(of: rule, on: day, provider: provider, calendar: calendar),
-                      fire > now else { continue }
+                // The next ring, not the day's first: an alarm can have several times.
+                guard let fire = NotificationPlanner.fireDates(of: rule, on: day, provider: provider, calendar: calendar)
+                    .first(where: { $0 > now }) else { continue }
                 if nextAlarm == nil || fire < nextAlarm!.date { nextAlarm = (rule.title, fire) }
             }
         }
