@@ -17,6 +17,7 @@ struct TaskEditorView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.digitStyle) private var digits
     @Environment(AppRouter.self) private var router
+    @Environment(TourController.self) private var tour
     private var gate = Gate()
     @AppStorage(SettingsKey.dayStartHour) private var dayStartHour = 0
     @Query private var completions: [CompletionRecord]
@@ -100,9 +101,12 @@ struct TaskEditorView: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { scroller in
             Form {
                 Section {
                     TextField("اسم المهمة", text: $title)
+                        .tourTarget(.taskName)
+                        .id(TourTarget.taskName)
                 }
 
                 Section("النوع") {
@@ -133,12 +137,16 @@ struct TaskEditorView: View {
                         }
                     }
                     .pickerStyle(.segmented)
+                    .tourTarget(.repetition)
+                    .id(TourTarget.repetition)
                     scheduleDetails
                 }
 
                 if alarmAllowed {
                     Section {
                         Toggle("إنشاء تنبيه لهذه المهمة", isOn: $alarmEnabled.animation())
+                            .tourTarget(.alarmSwitch)
+                            .id(TourTarget.alarmSwitch)
                     } footer: {
                         Text(alarmFooter)
                     }
@@ -170,6 +178,8 @@ struct TaskEditorView: View {
                 loadLinkedAlarm()
                 loadParts()
             }
+            .onChange(of: tour.step) { _, step in followTour(step, scroller) }
+            }
             .navigationTitle(isEditing ? "تعديل المهمة" : "مهمة جديدة")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -179,6 +189,7 @@ struct TaskEditorView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("حفظ") { save() }
                         .disabled(!canSave)
+                        .tourTarget(.saveButton)
                 }
             }
             .navigationDestination(item: $customizing) { id in
@@ -197,6 +208,34 @@ struct TaskEditorView: View {
             .onChange(of: kind) { _, newKind in
                 if newKind == .main && scheduleType == .anytime { scheduleType = .once }
             }
+        }
+        .tourHost(isEditor: true)
+        .onAppear { if !isEditing { tour.report(.editorOpened) } }
+        .onDisappear { if !isEditing { tour.report(.editorClosed) } }
+        .onChange(of: title, initial: true) { _, title in
+            tour.hasName = !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        .onChange(of: tour.pickedName) { _, name in
+            guard let name else { return }
+            title = name
+            tour.pickedName = nil
+            tour.report(.next)
+        }
+        .onChange(of: scheduleType) { _, type in if type == .weekly { tour.report(.weeklyChosen) } }
+        .onChange(of: alarmEnabled) { _, on in if on { tour.report(.alarmOn) } }
+        .onChange(of: alarmSchedule.time.isPrayerBased) { _, prayer in if prayer { tour.report(.prayerChosen) } }
+    }
+
+    /// Brings the tour's target into view, and passes a step that is already done.
+    private func followTour(_ step: TourStep?, _ scroller: ScrollViewProxy) {
+        guard let step, step.isInEditor else { return }
+        if step == .repeatTask, scheduleType == .weekly { tour.report(.weeklyChosen) }
+        if step == .turnAlarmOn, alarmEnabled { tour.report(.alarmOn) }
+        guard let target = step.target, target != .saveButton else { return }
+        Task { @MainActor in
+            // The keyboard closes, or the alarm's fields appear, first.
+            try? await Task.sleep(for: .milliseconds(350))
+            withAnimation { scroller.scrollTo(target, anchor: .center) }
         }
     }
 
@@ -511,6 +550,8 @@ struct TaskEditorView: View {
         // Again now that the big task's alarm is settled (it may just have been removed).
         AlarmActions.syncPartAlarms(context: context)
         try? context.save()
+        if tour.isRunning { tour.createdTaskID = saved.id }
+        tour.report(.taskCreated)
         if parts.contains(where: { $0.custom.hasOwnAlarm }) {
             Task { @MainActor in await AlarmActions.requestAndReplan() }
         }

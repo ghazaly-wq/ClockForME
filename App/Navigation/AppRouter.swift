@@ -59,6 +59,13 @@ final class AppRouter {
     /// The challenge on screen right now, if any.
     var activeChallenge: ActiveChallenge?
     private var pendingLevelUp: LevelUpInfo?
+    /// "هل تريد تفعيل البدء بالتدريج؟", asked when the tour ends.
+    var askGradual = false
+    /// During the tour celebrations wait, so they don't cover it.
+    var holdsCelebrations = false
+    private var heldAchievements: [AchievementDef] = []
+    private var heldLevel: ProgressSummary?
+    private var heldDayComplete = false
 
     func celebrate(_ outcome: CompletionOutcome) {
         // One sound per completion, the biggest moment wins: day complete > achievement / level up > task done.
@@ -69,14 +76,51 @@ final class AppRouter {
         } else if outcome.didComplete {
             SoundEffects.shared.play(.taskDone)
         }
+        if outcome.didComplete { AppEnvironment.shared.tour.report(.taskCompleted) }
         if outcome.completedDay {
-            showDayComplete = true
-            Task { [weak self] in
-                try? await Task.sleep(for: .seconds(3))
-                self?.showDayComplete = false
-            }
+            if holdsCelebrations { heldDayComplete = true } else { celebrateDay() }
         }
         show(achievements: outcome.newAchievements, newLevel: outcome.newLevel)
+    }
+
+    private func celebrateDay() {
+        showDayComplete = true
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            self?.showDayComplete = false
+        }
+    }
+
+    /// The tour is over (finished or skipped): offer gradual start, then show what was held back.
+    func tourEnded() {
+        let access = GradualStore.load()
+        let level = GradualLevel.current(context: AppEnvironment.shared.container.mainContext)
+        if !access.isOn, level < GradualAccess.finalLevel {
+            askGradual = true
+        } else {
+            releaseCelebrations()
+        }
+    }
+
+    func answerGradual(_ yes: Bool) {
+        if yes {
+            var access = GradualStore.load()
+            access.start(level: GradualLevel.current(context: AppEnvironment.shared.container.mainContext))
+            GradualStore.save(access)
+        }
+        releaseCelebrations()
+    }
+
+    private func releaseCelebrations() {
+        holdsCelebrations = false
+        let achievements = heldAchievements, level = heldLevel, day = heldDayComplete
+        (heldAchievements, heldLevel, heldDayComplete) = ([], nil, false)
+        Task { [weak self] in
+            // Lets the question finish closing.
+            try? await Task.sleep(for: .milliseconds(600))
+            if day { self?.celebrateDay() }
+            self?.show(achievements: achievements, newLevel: level)
+        }
     }
 
     /// Achievements first; a level-up that came with them waits until that sheet is closed.
@@ -86,6 +130,11 @@ final class AppRouter {
     }
 
     private func show(achievements: [AchievementDef], newLevel: ProgressSummary?) {
+        if holdsCelebrations {
+            heldAchievements += achievements
+            heldLevel = newLevel ?? heldLevel
+            return
+        }
         let info = newLevel.map { summary -> LevelUpInfo in
             let change = GradualStore.reach(level: summary.level)
             return LevelUpInfo(

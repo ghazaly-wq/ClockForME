@@ -11,6 +11,7 @@ struct HabitsApp: App {
             RootView()
                 .appRoot()
                 .environment(environment.router)
+                .environment(environment.tour)
         }
         .modelContainer(environment.container)
     }

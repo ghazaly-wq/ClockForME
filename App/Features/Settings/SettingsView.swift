@@ -7,6 +7,7 @@ struct SettingsView: View {
     @Environment(\.modelContext) private var context
     @AppStorage(SettingsKey.signatureReminderEnabled) private var signatureReminder = true
     @AppStorage(SettingsKey.alarmSound) private var alarmSound = ""
+    @Environment(TourController.self) private var tour
     var gate = Gate()
     @State private var confirmReset = false
     @State private var confirmResetFinal = false
@@ -55,6 +56,19 @@ struct SettingsView: View {
                     Text("اليوم")
                 } footer: {
                     Text(digits.format(String(localized: "الساعة اللي يبدأ فيها يومك الجديد. مثلاً لو اخترت 03:00، المهمات اللي تنجزها بعد منتصف الليل تحسب لليوم السابق.")))
+                }
+
+                Section {
+                    Button("إعادة الجولة التعريفية") {
+                        dismiss()
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(500))
+                            tour.restart()
+                        }
+                    }
+                    .frame(minHeight: 44)
+                } footer: {
+                    Text("المهمات اللي تسويها في الجولة حقيقية وتنضاف لمهماتك.")
                 }
 
                 GradualSettingsSection()

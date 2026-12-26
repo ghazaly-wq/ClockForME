@@ -103,6 +103,7 @@ struct CurvedTabBar: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.bounce)
+        .tourTarget(tab.tourTarget)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
