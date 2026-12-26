@@ -14,11 +14,12 @@ final class AppEnvironment {
     let router = AppRouter()
 
     private init() {
+        StoreGuard.copyBeforeUpdate()
         do {
             container = try ModelContainer(
                 for: TaskRecord.self, CompletionRecord.self, AlarmRecord.self,
                 AchievementUnlockRecord.self, PurchaseRecord.self, RewardRecord.self,
-                PageRecord.self, PageSessionRecord.self
+                PageRecord.self, PageSessionRecord.self, CategoryRecord.self
             )
         } catch {
             fatalError("Could not open the database: \(error)")

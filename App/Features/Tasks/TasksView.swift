@@ -3,12 +3,13 @@ import SwiftData
 import SwiftUI
 
 enum EditorTarget: Identifiable {
-    case new(TaskKind)
+    /// A new task; `category` is chosen beforehand when the list is filtered.
+    case new(TaskKind, category: UUID? = nil)
     case edit(TaskRecord)
 
     var id: String {
         switch self {
-        case .new(let kind): return "new-\(kind.rawValue)"
+        case .new(let kind, _): return "new-\(kind.rawValue)"
         case .edit(let task): return task.id.uuidString
         }
     }
@@ -42,6 +43,8 @@ struct TasksView: View {
     private var tasks: [TaskRecord]
     @Query private var completions: [CompletionRecord]
     @Query private var alarms: [AlarmRecord]
+    @Query(sort: [SortDescriptor(\CategoryRecord.sortOrder), SortDescriptor(\CategoryRecord.createdAt)])
+    private var categories: [CategoryRecord]
     @Query private var unlocks: [AchievementUnlockRecord]
     @Query private var purchases: [PurchaseRecord]
     @Query private var rewards: [RewardRecord]
@@ -57,6 +60,9 @@ struct TasksView: View {
     }
 
     @State private var filter: TaskFilter = .all
+    /// Not saved: the page always starts with every task, so none looks lost the next day.
+    @State private var categoryFilter: CategoryFilter = .all
+    @State private var showCategories = false
     @State private var now = Date()
     @State private var editor: EditorTarget?
     @State private var upcomingExpanded = false
@@ -77,22 +83,31 @@ struct TasksView: View {
         let provider: AdhanPrayerTimes? = hasLocation ? AdhanPrayerTimes(latitude: latitude, longitude: longitude) : nil
         let mainToday = todayTasks(.main, today: snapshot.today, doneToday: doneToday, doneEver: doneEver, calendar: calendar)
         let secondaryToday = todayTasks(.secondary, today: snapshot.today, doneToday: doneToday, doneEver: doneEver, calendar: calendar)
-        let combined: [TaskRecord] = (mainToday + secondaryToday).filter(filter.matches)
+        let categoryIDs = Set(categories.map(\.id))
+        let tags = Dictionary(categories.map { ($0.id, CategoryTag($0)) }, uniquingKeysWith: { first, _ in first })
+        let shows: (TaskRecord) -> Bool = { filter.matches($0) && categoryFilter.matches($0.categoryID, existing: categoryIDs) }
+        let combined: [TaskRecord] = (mainToday + secondaryToday).filter(shows)
         let list: [TaskRecord] = combined.sortedByDueTime(on: snapshot.today, provider: provider, calendar: calendar)
         let upcomingAll: [TaskRecord] = upcomingTasks(.main, today: snapshot.today) + upcomingTasks(.secondary, today: snapshot.today)
-        let upcoming: [TaskRecord] = upcomingAll.filter(filter.matches).sorted { $0.startDay < $1.startDay }
-        let newKind: TaskKind = filter == .secondary ? .secondary : .main
+        let upcoming: [TaskRecord] = upcomingAll.filter(shows).sorted { $0.startDay < $1.startDay }
 
-        CurvedPage(title: "المهمات", scrollable: false, onAdd: { editor = .new(newKind) }) {
+        CurvedPage(title: "المهمات", scrollable: false, onAdd: { editor = newTarget }) {
             VStack(spacing: 0) {
-            Picker("تصفية المهمات", selection: $filter) {
-                Text("الكل").tag(TaskFilter.all)
-                Text("المهمات الرئيسية").tag(TaskFilter.main)
-                Text("المهمات الفرعية").tag(TaskFilter.secondary)
+            VStack(spacing: 8) {
+                HStack(spacing: 10) {
+                    Picker("نوع المهمات", selection: $filter) {
+                        Text("الكل").tag(TaskFilter.all)
+                        Text("الرئيسية").tag(TaskFilter.main)
+                        Text("الفرعية").tag(TaskFilter.secondary)
+                    }
+                    .pickerStyle(.segmented)
+                    filterButton
+                }
+                if categoryFilter != .all { activeFilterChip(tags) }
             }
-            .pickerStyle(.segmented)
             .padding(.horizontal, 20)
             .padding(.vertical, 8)
+            .animation(.easeInOut(duration: 0.2), value: categoryFilter)
             List {
                 Section {
                     TodayCard(
@@ -115,7 +130,8 @@ struct TasksView: View {
                         ForEach(list) { task in
                             let parts = index.parts(of: task, on: snapshot.today)
                             row(task, isDone: doneToday.contains(task.id), snapshot: snapshot,
-                                partsText: partsText(parts, done: doneToday, everDone: doneEver, anytime: task.repetition == nil))
+                                partsText: partsText(parts, done: doneToday, everDone: doneEver, anytime: task.repetition == nil),
+                                category: task.categoryID.flatMap { tags[$0] })
                             ForEach(parts) { part in
                                 partRow(part, of: task,
                                         isDone: task.repetition == nil ? doneEver.contains(part.id) : doneToday.contains(part.id),
@@ -140,6 +156,7 @@ struct TasksView: View {
                                         isDone: false,
                                         showsCheck: false,
                                         alarmTime: alarmTimeText(task),
+                                        category: task.categoryID.flatMap { tags[$0] },
                                         onToggle: {},
                                         onEdit: { openEditor(task) }
                                     )
@@ -169,10 +186,61 @@ struct TasksView: View {
             TaskEditorView(target: target)
                 .appRoot()
         }
+        .sheet(isPresented: $showCategories) {
+            CategoryFilterSheet(filter: $categoryFilter, tasks: tasks)
+                .appRoot()
+        }
+        .onChange(of: categoryIDs) { _, ids in categoryFilter = categoryFilter.valid(existing: ids) }
         .sensoryFeedback(.success, trigger: doneToday.count) { old, new in new > old }
         .onReceive(ticker) { now = $0 }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { now = Date() }
+        }
+    }
+
+    // MARK: - Category filter
+
+    /// A new task takes the kind and the category being shown.
+    private var newTarget: EditorTarget {
+        var category: UUID?
+        if case .only(let id) = categoryFilter { category = id }
+        return .new(filter == .secondary ? .secondary : .main, category: category)
+    }
+
+    private var filterButton: some View {
+        let isOn = categoryFilter != .all
+        return Button { showCategories = true } label: {
+            Label("تصفية", systemImage: isOn ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                .font(.subheadline.bold())
+                .foregroundStyle(isOn ? Color.white : Theme.primaryStrong)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 36)
+                .background(isOn ? Theme.primaryStrong : Theme.primaryStrong.opacity(0.15), in: Capsule())
+                .frame(minHeight: 44)
+        }
+        .buttonStyle(.bounce)
+        .fixedSize()
+    }
+
+    /// Says which category is shown; tapping it shows every task again.
+    private func activeFilterChip(_ tags: [UUID: CategoryTag]) -> some View {
+        var tag: CategoryTag?
+        if case .only(let id) = categoryFilter { tag = tags[id] }
+        return HStack {
+            Button { categoryFilter = .all } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: tag?.symbol ?? "tag.slash.fill").foregroundStyle(tag?.color ?? Theme.textSecondary)
+                    Text(tag?.name ?? String(localized: "بدون تصنيف")).foregroundStyle(Theme.textPrimary)
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.textSecondary)
+                }
+                .font(.subheadline.bold())
+                .padding(.horizontal, 14)
+                .frame(minHeight: 44)
+                .background(Theme.card, in: Capsule())
+            }
+            .buttonStyle(.bounce)
+            .accessibilityHint(Text("اضغط لإزالة التصفية"))
+            Spacer(minLength: 0)
         }
     }
 
@@ -206,13 +274,14 @@ struct TasksView: View {
         }
     }
 
-    private func row(_ task: TaskRecord, isDone: Bool, snapshot: ProgressSnapshot, partsText: String? = nil) -> some View {
+    private func row(_ task: TaskRecord, isDone: Bool, snapshot: ProgressSnapshot, partsText: String? = nil, category: CategoryTag? = nil) -> some View {
         TaskRow(
             title: task.title,
             subtitle: RepetitionText.summary(of: task.repetition, digits: digits),
             isDone: isDone,
             alarmTime: alarmTimeText(task),
             partsText: partsText,
+            category: category,
             onToggle: { toggle(task, snapshot: snapshot) },
             onEdit: { openEditor(task) }
         )
@@ -241,13 +310,17 @@ struct TasksView: View {
 
     private var emptyState: some View {
         VStack(spacing: 12) {
-            Text(filter == .secondary ? "ما عندك مهمات فرعية اليوم" : (filter == .main ? "ما عندك مهمات رئيسية اليوم — أضف أول مهمة" : "ما عندك مهمات اليوم — أضف أول مهمة"))
+            Text(categoryFilter != .all ? "ما فيه مهمات من هذا التصنيف اليوم" : filter == .secondary ? "ما عندك مهمات فرعية اليوم" : (filter == .main ? "ما عندك مهمات رئيسية اليوم — أضف أول مهمة" : "ما عندك مهمات اليوم — أضف أول مهمة"))
                 .font(.body)
                 .foregroundStyle(Theme.textSecondary)
                 .multilineTextAlignment(.center)
-            Button("إضافة مهمة") { editor = .new(filter == .secondary ? .secondary : .main) }
+            Button("إضافة مهمة") { editor = newTarget }
                 .buttonStyle(.bouncePillProminent)
                 .font(.headline)
+            if categoryFilter != .all {
+                Button("شيل التصفية") { categoryFilter = .all }
+                    .buttonStyle(.bouncePill)
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)

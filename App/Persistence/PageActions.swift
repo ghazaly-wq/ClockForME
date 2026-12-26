@@ -159,6 +159,7 @@ enum PageActions {
             active.extraPrayers = schedule.extraPrayers
             active.extraClockTimes = schedule.time.isPrayerBased ? [] : schedule.extraClockTimes
             active.routineEnd = schedule.endDay
+            active.categoryID = page.categoryID
             active.kind = .main
             active.repetition = schedule.repetition
             if case .once(let day) = schedule.repetition {
@@ -178,6 +179,7 @@ enum PageActions {
         task.extraPrayers = schedule.extraPrayers
         task.extraClockTimes = schedule.time.isPrayerBased ? [] : schedule.extraClockTimes
         task.routineEnd = schedule.endDay
+        task.categoryID = page.categoryID
         context.insert(task)
         return task
     }

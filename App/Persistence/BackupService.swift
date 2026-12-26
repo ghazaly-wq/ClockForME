@@ -35,7 +35,7 @@ extension BackupTask {
             endDayISO: t.endDayISO, notes: t.notes, createdAt: t.createdAt, sortOrder: t.sortOrder, alarmID: t.alarmID,
             timeData: t.timeData, pageID: t.pageID, routineEndISO: t.routineEndISO, extraPrayersData: t.extraPrayersData,
             blocksApps: t.blocksApps ? true : nil, parentID: t.parentID,
-            extraClockTimesData: t.extraClockTimesData, slotKey: t.slotKey
+            extraClockTimesData: t.extraClockTimesData, slotKey: t.slotKey, categoryID: t.categoryID
         )
     }
 
@@ -56,6 +56,7 @@ extension BackupTask {
         record.parentID = parentID
         record.extraClockTimesData = extraClockTimesData
         record.slotKey = slotKey
+        record.categoryID = categoryID
         return record
     }
 }
@@ -117,10 +118,13 @@ enum BackupService {
                 createdAt: r.createdAt, claimedAt: r.claimedAt, claimedCost: r.claimedCost
             )
         }
+        let categories = try context.fetch(FetchDescriptor<CategoryRecord>()).map { (c: CategoryRecord) -> BackupCategory in
+            BackupCategory(id: c.id, name: c.name, symbol: c.symbol, colorName: c.colorName, sortOrder: c.sortOrder, createdAt: c.createdAt)
+        }
         return BackupDocument(
             createdAt: Date(), appVersion: versionText(), tasks: tasks, completions: completions, alarms: alarms,
             pages: pages, pageSessions: sessions, unlocks: unlocks, purchases: purchases, rewards: rewards,
-            settings: readSettings(), images: readImages()
+            settings: readSettings(), images: readImages(), categories: categories
         )
     }
 
@@ -187,6 +191,11 @@ enum BackupService {
             record.claimedCost = r.claimedCost
             context.insert(record)
         }
+        for c in document.categories ?? [] {
+            context.insert(CategoryRecord(
+                id: c.id, name: c.name, symbol: c.symbol, colorName: c.colorName, sortOrder: c.sortOrder, createdAt: c.createdAt
+            ))
+        }
         try context.save()
 
         SessionCounter.shared.refresh(context: context)
@@ -218,6 +227,7 @@ enum BackupService {
         try context.delete(model: AchievementUnlockRecord.self)
         try context.delete(model: PurchaseRecord.self)
         try context.delete(model: RewardRecord.self)
+        try context.delete(model: CategoryRecord.self)
     }
 
     // MARK: - Automatic backups (Documents/Backups, visible in the Files app)

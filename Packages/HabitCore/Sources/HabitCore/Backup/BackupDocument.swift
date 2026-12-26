@@ -51,12 +51,14 @@ public struct BackupTask: Codable, Equatable, Sendable {
     public var extraClockTimesData: Data?
     /// For a small task made from one time of its alarm: `AlarmSlot.key`. Absent in older backups.
     public var slotKey: String?
+    /// The owner's category. Absent in older backups.
+    public var categoryID: UUID?
 
     public init(
         id: UUID, title: String, kindRaw: String, repetitionData: Data?, startDayISO: String, endDayISO: String?,
         notes: String, createdAt: Date, sortOrder: Int, alarmID: UUID?, timeData: Data?, pageID: UUID?,
         routineEndISO: String?, extraPrayersData: Data?, blocksApps: Bool? = nil, parentID: UUID? = nil,
-        extraClockTimesData: Data? = nil, slotKey: String? = nil
+        extraClockTimesData: Data? = nil, slotKey: String? = nil, categoryID: UUID? = nil
     ) {
         self.id = id; self.title = title; self.kindRaw = kindRaw; self.repetitionData = repetitionData
         self.startDayISO = startDayISO; self.endDayISO = endDayISO; self.notes = notes; self.createdAt = createdAt
@@ -64,6 +66,7 @@ public struct BackupTask: Codable, Equatable, Sendable {
         self.routineEndISO = routineEndISO; self.extraPrayersData = extraPrayersData; self.blocksApps = blocksApps
         self.parentID = parentID
         self.extraClockTimesData = extraClockTimesData; self.slotKey = slotKey
+        self.categoryID = categoryID
     }
 }
 
@@ -183,6 +186,20 @@ public struct BackupReward: Codable, Equatable, Sendable {
     }
 }
 
+public struct BackupCategory: Codable, Equatable, Sendable {
+    public var id: UUID
+    public var name: String
+    public var symbol: String
+    public var colorName: String
+    public var sortOrder: Int
+    public var createdAt: Date
+
+    public init(id: UUID, name: String, symbol: String, colorName: String, sortOrder: Int, createdAt: Date) {
+        self.id = id; self.name = name; self.symbol = symbol; self.colorName = colorName
+        self.sortOrder = sortOrder; self.createdAt = createdAt
+    }
+}
+
 /// The whole backup file (versioned JSON). Pure data: the app turns its SwiftData records into this and back.
 public struct BackupDocument: Codable, Equatable, Sendable {
     /// Bump when the shape changes in a way old readers can't handle. Readers refuse a newer version.
@@ -202,18 +219,22 @@ public struct BackupDocument: Codable, Equatable, Sendable {
     public var settings: [String: BackupSettingValue]
     /// Page images by file name (JPEG data).
     public var images: [String: Data]
+    /// Task categories. Optional: a required list here would make every older backup unreadable.
+    public var categories: [BackupCategory]?
 
     public init(
         schemaVersion: Int = BackupDocument.currentVersion, createdAt: Date, appVersion: String,
         tasks: [BackupTask] = [], completions: [BackupCompletion] = [], alarms: [BackupAlarm] = [],
         pages: [BackupPage] = [], pageSessions: [BackupPageSession] = [], unlocks: [BackupUnlock] = [],
         purchases: [BackupPurchase] = [], rewards: [BackupReward] = [],
-        settings: [String: BackupSettingValue] = [:], images: [String: Data] = [:]
+        settings: [String: BackupSettingValue] = [:], images: [String: Data] = [:],
+        categories: [BackupCategory]? = nil
     ) {
         self.schemaVersion = schemaVersion; self.createdAt = createdAt; self.appVersion = appVersion
         self.tasks = tasks; self.completions = completions; self.alarms = alarms; self.pages = pages
         self.pageSessions = pageSessions; self.unlocks = unlocks; self.purchases = purchases
         self.rewards = rewards; self.settings = settings; self.images = images
+        self.categories = categories
     }
 }
 

@@ -14,6 +14,8 @@ struct TaskRow: View {
     var isPart = false
     /// For a big task: how many of its small tasks are done ("٢ من ٣").
     var partsText: String? = nil
+    /// The task's category, if any.
+    var category: CategoryTag? = nil
     let onToggle: () -> Void
     let onEdit: () -> Void
 
@@ -61,6 +63,11 @@ struct TaskRow: View {
                         }
                         .font(.caption)
                         .foregroundStyle(Theme.textSecondary)
+                        if let category {
+                            Label(category.name, systemImage: category.symbol)
+                                .font(.caption.bold())
+                                .foregroundStyle(category.color)
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

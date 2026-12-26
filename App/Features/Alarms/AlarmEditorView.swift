@@ -42,6 +42,9 @@ struct AlarmEditorView: View {
     @State private var weekdays: Set<Weekday> = Set(Weekday.allCases)
     @State private var monthDays: Set<Int> = [1]
     @State private var isMainTask = false
+    /// Category of the linked main task.
+    @State private var categoryID: UUID?
+    @State private var categoryLoaded = false
     @State private var delivery: AlarmDelivery = .alarm
     @State private var challenge: AlarmChallenge?
     @State private var stopDestination: StopDestination?
@@ -201,7 +204,15 @@ struct AlarmEditorView: View {
                 }
 
                 if isMainTask {
+                    CategorySection(categoryID: $categoryID)
                     PartsSwitchSection(isOn: $splitIntoParts, slotCount: previewRule.slots.count)
+                }
+            }
+            .onAppear {
+                guard !categoryLoaded else { return }
+                categoryLoaded = true
+                if case .edit(let alarm) = target {
+                    categoryID = allTasks.first { $0.alarmID == alarm.id && $0.endDay == nil && $0.parentID == nil }?.categoryID
                 }
             }
             .navigationTitle(isEditing ? "تعديل التنبيه" : "تنبيه جديد")
@@ -355,7 +366,7 @@ struct AlarmEditorView: View {
         try? context.save()
 
         if rule.isMainTask {
-            AlarmActions.syncLinkedTask(for: record, tasks: allTasks, completions: completions, context: context, today: today)
+            AlarmActions.syncLinkedTask(for: record, categoryID: categoryID, tasks: allTasks, completions: completions, context: context, today: today)
         } else if let deleteLinkedTask {
             AlarmActions.unlinkTask(of: record, deleteTask: deleteLinkedTask, tasks: allTasks, completions: completions, context: context, today: today)
         }
