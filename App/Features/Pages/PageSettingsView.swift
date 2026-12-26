@@ -133,15 +133,15 @@ struct PageSettingsView: View {
                 }
             }
             .confirmationDialog("حذف \"\(page.name)\"", isPresented: $showDeleteDialog, titleVisibility: .visible) {
-                Button("حذف كل شي (الصفحة والتنبيه والمهمة والسجل)", role: .destructive) {
+                Button("حذف الصفحة وتنبيهها ومهمتها", role: .destructive) {
                     onDelete(true)
                 }
-                Button("حذف الصفحة وسجلها فقط", role: .destructive) {
+                Button("حذف الصفحة بس، وخلّ التنبيه والمهمة", role: .destructive) {
                     onDelete(false)
                 }
                 Button("إلغاء", role: .cancel) {}
             } message: {
-                Text("\"حذف كل شي\" يوقف مهمتها من اليوم (الأيام اللي مضت وستريكك ما تتغير). \"حذف الصفحة وسجلها فقط\" يخلي التنبيه والمهمة عناصر عادية.")
+                Text("سجل الصفحة ينحذف في الحالتين. لو حذفت المهمة معها توقف من اليوم، والأيام اللي مضت وستريكك ما تتغير. ولو خليتها، تبقى هي والتنبيه بدون صفحة.")
             }
         }
         .presentationDetents([.large])

@@ -356,7 +356,12 @@ enum AlarmActions {
     }
 
     /// Reads alarms and the prayer location from storage and refreshes the pending notifications.
+    /// Runs never overlap: an older run could otherwise schedule an alarm that a newer one had just cancelled.
     static func replan(container: ModelContainer) async {
+        await ReplanQueue.shared.run { await performReplan(container: container) }
+    }
+
+    private static func performReplan(container: ModelContainer) async {
         let context = ModelContext(container)
         expireFinished(context: context)
         backfillTaskTimes(context: context)

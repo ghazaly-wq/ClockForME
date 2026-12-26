@@ -38,7 +38,10 @@ struct PagesView: View {
                 .allowsHitTesting(!isOpen)
                 .accessibilityHidden(isOpen)
             if let record = detailRecord {
-                PageDetailView(record: record, onBack: { self.openID = nil }, onOpen: { self.openID = $0 })
+                PageDetailView(
+                    record: record, onBack: { self.openID = nil }, onOpen: { self.openID = $0 },
+                    onDelete: { self.deletePage(record.id, everything: $0) }
+                )
                     .id(record.id)
                     .environment(\.headerEnabled, isOpen)
                     .environment(\.layoutDirection, .rightToLeft)
@@ -77,6 +80,21 @@ struct PagesView: View {
                 openID = id
             }
             .appRoot()
+        }
+    }
+
+    /// Slides the page out, takes it off the screen, then deletes it.
+    private func deletePage(_ id: UUID, everything: Bool) {
+        if openID == id { openID = nil }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.55))
+            if openID == nil { lastOpenID = nil }
+            // The page saves its session when it disappears; let that finish before removing the sessions.
+            try? await Task.sleep(for: .milliseconds(100))
+            PageActions.delete(
+                pageID: id, everything: everything, context: context,
+                today: DayKey(date: Date(), calendar: Calendar.app, dayStartHour: dayStartHour)
+            )
         }
     }
 
