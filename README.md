@@ -64,7 +64,7 @@ Sunday. Text fields accept any language.
 | Prayer times | [`adhan-swift`](https://github.com/batoulapps/adhan-swift) 1.5: Umm al-Qura method, Shafi'i Asr |
 | Project generation | **XcodeGen** (`project.yml`). The `.xcodeproj` is not committed. |
 | CI | GitHub Actions on `macos-26` |
-| Tests | XCTest, about 250 unit tests on the `HabitCore` package |
+| Tests | XCTest, about 260 unit tests on the `HabitCore` package |
 
 **Minimum iOS:** 26.1 (AlarmKit and the APIs used require iOS 26). iPhone only, portrait.
 
@@ -165,6 +165,7 @@ XP, points, level, streak, complete days and statistics are **never persisted**.
 time. The consequences:
 - Un-completing a task revokes its XP and points automatically, so rewards can't be farmed.
 - Editing the past stays consistent.
+- `ProgressCore` keeps the last results in memory only. A new input to `TaskRecord.spec` must be added to its `inputKey`.
 - The only stored "extras" are unlocked achievements (kept once earned), shop purchases, and the cost of
   claimed point-rewards.
 
@@ -309,6 +310,7 @@ prayer-based items show their wording instead of a time and aren't scheduled.
   - it writes an `AlarmScheduleReport`, shown in **Settings → System check**.
 - **AlarmNotifier** handles notification-only alarms. Request ids use the prefix
   `com.ghazaly.habits.alarmnote.`.
+- Re-plans run one at a time (`ReplanQueue`), so an older run can't bring back a cancelled alarm.
 - One-time alarms switch themselves off after ringing.
 - Replanning happens on launch, on foreground, on day change, on any relevant change, and during
   background refresh (about every 6 hours; iOS decides the exact time).
@@ -353,6 +355,11 @@ a shake sensor fall back to math.
   aren't saved, and **finishing a session** completes the page's linked main task for today (with per-time small
   tasks, only the one whose time came most recently, else the first one not done). Page schedules support several
   times a day and the "each time is a small task" switch.
+- **Typing and saving:** `PageRuntime` keeps values in `SessionValues` (HabitCore), observed per block, so one value
+  redraws one block. It saves 1.5 s after the last change, and at once (`saveNow`) when finishing, leaving the page or
+  backgrounding the app.
+- **Deleting a page** happens in `PagesView` after its settings sheet has closed; `PageActions.save` refuses a page that
+  no longer exists, and `repairOrphans` removes alarms and tasks left by missing pages.
 - The page has two modes: **use** (`PageUseView`) and **edit** (`PageEditView`). Pure tree operations are
   in `PageTree.swift`.
 - **Templates:** workout (Full Body A/B/C rotation), reading, water, study, calories, and user-saved templates.
@@ -408,6 +415,8 @@ soundEffectsEnabled, appBlockEnabled.
 - **Accessibility:** state is never shown by color alone (checkmark + strikethrough, distinct shapes), the
   header grows with Dynamic Type, Reduce Motion gives cross-fades, accessibility labels are in Arabic, and
   haptics play on success. The guidelines follow Apple's HIG.
+- **Buttons:** content buttons use `.bounce`, `.bouncePill` or `.bouncePillProminent` (`BounceButtonStyle.swift`). The
+  bounce starts from the tap itself and is a SwiftUI keyframe animation, so a busy moment can't leave a button shrunk.
 - **Reusable pieces:** `CurvedPage`, `CurvedHeader`, `HeaderButton`, `ChoiceChip`, `SegmentBar`,
   `ProgressRing`, `Metrics`, the `Motion` helpers.
 
@@ -564,7 +573,7 @@ whole history at once. Make sure that's what you want.
 | أوقات الصلاة | مكتبة `adhan-swift` 1.5: طريقة أم القرى، والعصر على المذهب الشافعي |
 | توليد المشروع | **XcodeGen** (`project.yml`). ملف `.xcodeproj` غير مرفوع. |
 | البناء المستمر | GitHub Actions على `macos-26` |
-| الاختبارات | XCTest، تقريباً ٢٥٠ اختبار على حزمة `HabitCore` |
+| الاختبارات | XCTest، تقريباً ٢٦٠ اختبار على حزمة `HabitCore` |
 
 **أقل إصدار iOS:** 26.1 (لأن AlarmKit والواجهات المستخدمة تحتاج iOS 26). آيفون فقط، وبالوضع العمودي.
 
@@ -661,6 +670,7 @@ open Habits.xcodeproj      # اختر مخطط "Habits"، وحط فريقك وم
 `ProgressSnapshot.make(...)` يحسبها من جديد من التاريخ كل مرة. والنتيجة:
 - إذا ألغيت إنجاز مهمة تنسحب خبرتها ونقاطها تلقائياً، فما ينقدر التلاعب بالمكافآت.
 - تعديل الماضي يظل متسق.
+- `ProgressCore` يحفظ آخر النتائج في الذاكرة بس. أي حقل جديد في `TaskRecord.spec` لازم ينضاف لـ `inputKey`.
 - الأشياء الإضافية الوحيدة المخزنة: الإنجازات المفتوحة (تظل بعد ما تنفتح)، ومشتريات المتجر، وتكلفة الجوائز
   المستلمة بالنقاط.
 
@@ -781,6 +791,7 @@ SwiftData ─► WidgetSnapshotBuilder ─► WidgetSnapshot.json (حاوية Ap
   - التأجيل ١٠ دقائق (وما فيه تأجيل في منبهات التحدي).
   - يكتب `AlarmScheduleReport` اللي يظهر في **الإعدادات ← فحص النظام**.
 - **AlarmNotifier** يتعامل مع تنبيهات الإشعار فقط، ومعرفات طلباتها تبدأ بـ `com.ghazaly.habits.alarmnote.`.
+- إعادة التخطيط تشتغل وحدة وحدة (`ReplanQueue`)، فما ترجع القديمة تنبيه انلغى.
 - التنبيه اللي لمرة وحدة يطفي نفسه بعد ما يرن.
 - إعادة التخطيط تصير عند التشغيل، والرجوع للتطبيق، وتغير اليوم، وأي تغيير مهم، والتحديث الخلفي (تقريباً كل ٦
   ساعات، والوقت الفعلي يحدده iOS).
@@ -823,6 +834,10 @@ SwiftData ─► WidgetSnapshotBuilder ─► WidgetSnapshot.json (حاوية Ap
 - **`PageSession`** يحفظ القيم بمفتاح معرف القطعة. فيه تلميحات "آخر مرة"، والجلسة اللي ما انلمست ما تنحفظ،
   و**إنهاء الجلسة** يكمل المهمة الرئيسية المرتبطة بالصفحة لليوم (ولو فيها صغيرات حق أوقات، يصح بس على اللي جا وقتها
   آخر شي، وإلا أول وحدة ما خلصت). وموعد الصفحة يدعم أكثر من وقت ومفتاح "كل وقت مهمة صغيرة".
+- **الكتابة والحفظ:** `PageRuntime` يخلي القيم في `SessionValues` (HabitCore) وكل قطعة تتابع قيمتها بس. الحفظ بعد ثانية
+  ونص من آخر تغيير، وفوراً (`saveNow`) عند إنهاء الجلسة أو الخروج من الصفحة أو التطبيق.
+- **حذف الصفحة** يصير في `PagesView` بعد ما تنقفل نافذة إعداداتها؛ و`PageActions.save` يرفض صفحة ما عادت موجودة، و
+  `repairOrphans` يشيل التنبيهات والمهمات اللي بقت من صفحات محذوفة.
 - للصفحة وضعين: **استخدام** (`PageUseView`) و**تعديل** (`PageEditView`). وعمليات الشجرة الصافية في
   `PageTree.swift`.
 - **القوالب:** تمارين (تدوير Full Body A/B/C)، وقراءة، وماء، ومذاكرة، وسعرات، وقوالب المستخدم.
@@ -873,6 +888,8 @@ SwiftData ─► WidgetSnapshotBuilder ─► WidgetSnapshot.json (حاوية Ap
   (`\u{200E}`) قبل المعادلات.
 - **الوصولية:** الحالة ما تنعرف باللون بس (علامة صح + شطب، وأشكال مختلفة)، والهيدر يكبر مع حجم الخط، و"تقليل
   الحركة" يعطي تلاشي، والتسميات بالعربي، وفيه اهتزاز عند النجاح. والإرشادات تتبع Apple HIG.
+- **الأزرار:** أزرار المحتوى تستخدم `.bounce` أو `.bouncePill` أو `.bouncePillProminent` (`BounceButtonStyle.swift`).
+  الحركة تبدأ من الضغطة نفسها وتشغلها SwiftUI كاملة، فما يعلق الزر مصغّر لو انشغل التطبيق.
 - **قطع جاهزة تقدر تعيد استخدامها:** `CurvedPage`، `CurvedHeader`، `HeaderButton`، `ChoiceChip`،
   `SegmentBar`، `ProgressRing`، `Metrics`، ودوال `Motion`.
 
