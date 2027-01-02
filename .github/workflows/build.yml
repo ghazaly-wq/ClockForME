@@ -88,16 +88,16 @@ jobs:
           URL="https://github.com/$REPO/releases/download/build-$BUILD/Habits.ipa"
           cat > source.json <<EOF
           {
-            "name": "عاداتي",
+            "name": "وقّت لي",
             "identifier": "com.ghazaly.habits.source",
-            "subtitle": "تطبيق عاداتي الشخصي",
+            "subtitle": "تطبيق وقّت لي الشخصي",
             "apps": [
               {
-                "name": "عاداتي",
+                "name": "وقّت لي",
                 "bundleIdentifier": "com.ghazaly.habits",
                 "developerName": "Ghazaly",
                 "subtitle": "ابنِ عاداتك",
-                "localizedDescription": "تطبيق عاداتي: مهمات، تنبيهات، إنجازات وصفحات خاصة.",
+                "localizedDescription": "تطبيق وقّت لي: مهمات، تنبيهات، إنجازات وصفحات خاصة.",
                 "iconURL": "https://github.com/ghazaly-wq.png",
                 "tintColor": "12A96A",
                 "version": "0.1.0",

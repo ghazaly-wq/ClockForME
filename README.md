@@ -1,4 +1,4 @@
-# Habits — عاداتي (ClockForME)
+# وقّت لي (ClockForME)
 
 An Arabic-first, right-to-left iPhone app for building habits. It combines tasks, real ringing alarms
 tied to clock times or Islamic prayer times, challenge alarms, per-task app blocking, gamification (streaks,
