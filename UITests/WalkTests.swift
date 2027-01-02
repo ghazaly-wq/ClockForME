@@ -56,7 +56,7 @@ final class WalkTests: XCTestCase {
         app.launch()
         hit(button("المهمات")); hit(button("تصفية")); snap("filterSheet")
         hit(button("تصنيف جديد")); snap("afterTap")
-        if !button("دراسية").exists { app.swipeUp(); snap("large"); if button("تصنيف جديد").exists { button("تصنيف جديد").tap() }; snap("afterTap2") }
-        hit(button("دراسية")); snap("newCategory"); hit(button("حفظ")); snap("filterSheet2")
+        XCTAssertTrue(button("دراسية").waitForExistence(timeout: 3), "editor did not open on the first tap")
+        hit(button("دراسية")); hit(button("حفظ")); snap("filterSheet2")
     }
 }
