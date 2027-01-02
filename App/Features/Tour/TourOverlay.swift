@@ -4,7 +4,7 @@ import SwiftUI
 enum TourText {
     static func message(for step: TourStep) -> String {
         switch step {
-        case .hello: return String(localized: "هلا! أنا هنا أعرّفك على عاداتي. دقيقتين ونخلص.")
+        case .hello: return String(localized: "هلا! أنا هنا أعرّفك على وقّت لي. دقيقتين ونخلص.")
         case .openTasks: return String(localized: "هذي صفحة المهمات، قلب التطبيق. اضغط عليها.")
         case .addTask: return String(localized: "اضغط + ونسوي أول مهمة.")
         case .nameTask: return String(localized: "وش العادة اللي تبي تبدأ فيها؟ اختر وحدة أو اكتبها بنفسك.")
