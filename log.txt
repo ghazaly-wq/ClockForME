@@ -1,0 +1,8 @@
+Test Case '-[UITests.WalkTests testATour]' passed (234.772 seconds).
+Test Case '-[UITests.WalkTests testCategories]' passed (35.640 seconds).
+Test Suite 'WalkTests' passed at 2027-01-02 12:06:21.056.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 270.411 (270.415) seconds
+Test Suite 'UITests.xctest' passed at 2027-01-02 12:06:21.058.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 270.411 (270.418) seconds
+Test Suite 'All tests' passed at 2027-01-02 12:06:21.060.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 270.411 (270.419) seconds
