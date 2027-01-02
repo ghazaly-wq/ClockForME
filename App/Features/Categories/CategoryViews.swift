@@ -40,7 +40,9 @@ struct CategorySection: View {
             }
             Button { showNew = true } label: {
                 Label("تصنيف جديد", systemImage: "plus.circle.fill")
-                    .frame(minHeight: 44, alignment: .leading)
+                    // The whole row takes the tap, not only the words.
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.bounce)
             .foregroundStyle(Theme.primaryStrong)
@@ -235,7 +237,9 @@ struct CategoryFilterSheet: View {
                     }
                     .onMove { CategoryActions.move(categories, from: $0, to: $1, context: context) }
                     Button { showNew = true } label: {
-                        Label("تصنيف جديد", systemImage: "plus.circle.fill").frame(minHeight: 44, alignment: .leading)
+                        Label("تصنيف جديد", systemImage: "plus.circle.fill")
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.bounce)
                     .foregroundStyle(Theme.primaryStrong)
@@ -265,8 +269,7 @@ struct CategoryFilterSheet: View {
                 Text(digits.format(String(localized: "فيه \(count(category.id)) مهمات. المهمات تبقى، بس تصير بدون تصنيف.")))
             }
         }
-        // Large only: at half height the first tap on "تصنيف جديد" did nothing.
-        .presentationDetents([.large])
+        .presentationDetents([.medium, .large])
     }
 
     private func choice(
