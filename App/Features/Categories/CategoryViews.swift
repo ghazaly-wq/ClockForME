@@ -265,7 +265,8 @@ struct CategoryFilterSheet: View {
                 Text(digits.format(String(localized: "فيه \(count(category.id)) مهمات. المهمات تبقى، بس تصير بدون تصنيف.")))
             }
         }
-        .presentationDetents([.medium, .large])
+        // Large only: at half height the first tap on "تصنيف جديد" did nothing.
+        .presentationDetents([.large])
     }
 
     private func choice(
