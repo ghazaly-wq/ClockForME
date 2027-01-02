@@ -441,12 +441,12 @@
         }
       }
     },
-    "عاداتي": {
+    "وقّت لي": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "عاداتي"
+            "value": "وقّت لي"
           }
         }
       }

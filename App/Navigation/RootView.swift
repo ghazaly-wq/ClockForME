@@ -5,6 +5,7 @@ import WidgetKit
 
 struct RootView: View {
     @Environment(AppRouter.self) private var router
+    @Environment(TourController.self) private var tour
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.modelContext) private var context
     @AppStorage(SettingsKey.dayStartHour) private var dayStartHour = 0
@@ -213,7 +214,7 @@ struct RootView: View {
 
     /// "صفحاتي" stays reachable when it already has pages.
     private var lockedTabs: Set<AppTab> {
-        !gate.isOpen(.pages) && pages.isEmpty ? [.pages] : []
+        !gate.isOpen(.pages) && pages.isEmpty && !tour.isRunning ? [.pages] : []
     }
 
     private var tabSelection: Binding<AppTab> {
@@ -368,6 +369,19 @@ struct RootView: View {
             refreshTick += 1
         }
         .onReceive(blockTimer) { _ in blockTick += 1 }
+        .tourHost(isEditor: false)
+        .task {
+            tour.startIfNeeded(hasData: !tasks.isEmpty || !alarms.isEmpty || !completions.isEmpty || !pages.isEmpty)
+        }
+        .onChange(of: router.selectedTab) { _, tab in
+            if let target = tab.tourTarget { tour.report(.opened(target)) }
+        }
+        .alert("هل تريد تفعيل البدء بالتدريج؟", isPresented: $router.askGradual) {
+            Button("نعم") { router.answerGradual(true) }
+            Button("لا", role: .cancel) { router.answerGradual(false) }
+        } message: {
+            Text("تبدأ بالأساسيات بس، والباقي ينفتح لك كل ما ارتفع مستواك. تقدر توقفه أي وقت من الإعدادات.")
+        }
         // Over everything (tab bar included): finish the blocking task to get past it.
         .overlay {
             let blocking = blockingTasks

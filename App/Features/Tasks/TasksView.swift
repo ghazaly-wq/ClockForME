@@ -33,6 +33,7 @@ struct TasksView: View {
     @Environment(\.digitStyle) private var digits
     @Environment(\.scenePhase) private var scenePhase
     @Environment(AppRouter.self) private var router
+    @Environment(TourController.self) private var tour
     @AppStorage(SettingsKey.dayStartHour) private var dayStartHour = 0
     @AppStorage(SettingsKey.taskShowAllTimes) private var showAllTimes = true
     @AppStorage(SettingsKey.taskFollowsNextRing) private var followsNextRing = true
@@ -109,6 +110,7 @@ struct TasksView: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 8)
             .animation(.easeInOut(duration: 0.2), value: categoryFilter)
+            ScrollViewReader { scroller in
             List {
                 Section {
                     TodayCard(
@@ -116,6 +118,8 @@ struct TasksView: View {
                         segments: index.segments(for: mainToday, on: snapshot.today),
                         streak: snapshot.streak.current
                     )
+                    .tourTarget(.todayCard)
+                    .id(TourTarget.todayCard)
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
 
@@ -131,6 +135,7 @@ struct TasksView: View {
                         ForEach(list) { task in
                             let parts = index.parts(of: task, on: snapshot.today)
                             row(task, isDone: doneToday.contains(task.id), snapshot: snapshot,
+                                isTourTarget: tour.step == .completeTask && task.id == tourTaskID(in: list),
                                 partsText: partsText(parts, done: doneToday, everDone: doneEver, anytime: task.repetition == nil),
                                 category: task.categoryID.flatMap { tags[$0] })
                             ForEach(parts) { part in
@@ -175,6 +180,13 @@ struct TasksView: View {
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .contentMargins(.bottom, Metrics.homeRingDiameter / 2 + 8, for: .scrollContent)
+            .onChange(of: tour.step) { _, step in
+                withAnimation {
+                    if step == .completeTask, let id = tourTaskID(in: list) { scroller.scrollTo(id, anchor: .center) }
+                    if step == .seeProgress { scroller.scrollTo(TourTarget.todayCard, anchor: .top) }
+                }
+            }
+            }
             }
         }
         .overlay(alignment: .bottom) {
@@ -197,6 +209,11 @@ struct TasksView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { now = Date() }
         }
+    }
+
+    /// The row the tour asks to tick: the task made in it, or the first one after coming back.
+    private func tourTaskID(in list: [TaskRecord]) -> UUID? {
+        list.first { $0.id == tour.createdTaskID }?.id ?? list.first?.id
     }
 
     // MARK: - Category filter
@@ -275,7 +292,7 @@ struct TasksView: View {
         }
     }
 
-    private func row(_ task: TaskRecord, isDone: Bool, snapshot: ProgressSnapshot, partsText: String? = nil, category: CategoryTag? = nil) -> some View {
+    private func row(_ task: TaskRecord, isDone: Bool, snapshot: ProgressSnapshot, isTourTarget: Bool = false, partsText: String? = nil, category: CategoryTag? = nil) -> some View {
         TaskRow(
             title: task.title,
             subtitle: RepetitionText.summary(of: task.repetition, digits: digits),
@@ -283,6 +300,7 @@ struct TasksView: View {
             alarmTime: alarmTimeText(task),
             partsText: partsText,
             category: category,
+            isTourTarget: isTourTarget,
             onToggle: { toggle(task, snapshot: snapshot) },
             onEdit: { openEditor(task) }
         )

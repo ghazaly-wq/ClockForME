@@ -12,8 +12,10 @@ final class AppEnvironment {
 
     let container: ModelContainer
     let router = AppRouter()
+    let tour: TourController
 
     private init() {
+        tour = TourController(router: router)
         StoreGuard.copyBeforeUpdate()
         do {
             container = try ModelContainer(

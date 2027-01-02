@@ -56,9 +56,9 @@ struct CurvedHeader: View {
                     headerButton(symbol: button.symbol, label: button.label, action: button.action)
                 }
                 if let onAdd {
-                    headerButton(symbol: "plus", label: "إضافة", action: onAdd)
+                    headerButton(symbol: "plus", label: "إضافة", action: onAdd).tourTarget(.addButton)
                 }
-                headerButton(symbol: "gearshape.fill", label: "الإعدادات", action: onSettings)
+                headerButton(symbol: "gearshape.fill", label: "الإعدادات", action: onSettings).tourTarget(.settingsButton)
             }
             GradualBadge()
             }

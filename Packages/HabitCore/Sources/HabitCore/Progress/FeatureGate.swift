@@ -93,6 +93,11 @@ public struct GradualAccess: Equatable, Sendable {
         public var opened: [AppFeature] = []
         /// The last level was reached, so the mode ended by itself.
         public var finished = false
+
+        public init(opened: [AppFeature] = [], finished: Bool = false) {
+            self.opened = opened
+            self.finished = finished
+        }
     }
 
     /// Takes the owner's current level; says what it opened.

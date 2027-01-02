@@ -115,6 +115,8 @@ struct ScheduleFields: View {
                 Text("الصلاة").tag(TimeKind.prayer)
             }
             .pickerStyle(.segmented)
+            .tourTarget(timeOnly ? .timeKind : nil)
+            .id(TourTarget.timeKind)
 
             if schedule.time.isPrayerBased {
                 prayerControls

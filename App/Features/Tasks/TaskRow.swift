@@ -16,6 +16,8 @@ struct TaskRow: View {
     var partsText: String? = nil
     /// The task's category, if any.
     var category: CategoryTag? = nil
+    /// The tour points at this row's check.
+    var isTourTarget = false
     let onToggle: () -> Void
     let onEdit: () -> Void
 
@@ -30,6 +32,7 @@ struct TaskRow: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.bounce)
+                .tourTarget(isTourTarget ? .taskCheck : nil)
                 .accessibilityLabel(Text(isDone ? "إلغاء الإكمال" : "إكمال المهمة"))
             }
 
